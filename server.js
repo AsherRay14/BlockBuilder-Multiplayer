@@ -39,7 +39,13 @@ function validWorld(world) {
 }
 
 function publicPlayer(player) {
-  return { id: player.id, name: player.name, x: player.x, y: player.y };
+  return {
+    id: player.id,
+    name: player.name,
+    x: player.x,
+    y: player.y,
+    hp: player.hp
+  };
 }
 
 io.on('connection', socket => {
@@ -54,7 +60,9 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16,
-      y: 0
+      y: 0,
+      hp: 10,
+      lastHitAt: 0
     };
     const room = {
       code,
@@ -84,7 +92,9 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16 + (room.players.size * 28),
-      y: 0
+      y: 0,
+      hp: 10,
+      lastHitAt: 0
     };
     const existingPlayers = {};
     for (const [id, other] of room.players) existingPlayers[id] = publicPlayer(other);
@@ -113,6 +123,52 @@ io.on('connection', socket => {
     player.x = Math.max(0, Math.min(WORLD_WIDTH * 32 - 20, x));
     player.y = Math.max(0, Math.min(WORLD_HEIGHT * 32 - 56, y));
     socket.to(code).emit('playerMoved', publicPlayer(player));
+  });
+
+  // PLAYER VS PLAYER COMBAT
+  socket.on('playerHit', data => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    if (!room || !data) return;
+
+    const attacker = room.players.get(socket.id);
+    const target = room.players.get(String(data.targetId));
+    if (!attacker || !target || attacker.id === target.id) return;
+
+    const dx = (attacker.x + 10) - (target.x + 10);
+    const dy = (attacker.y + 28) - (target.y + 28);
+    if (Math.hypot(dx, dy) > 32 * 5) return;
+
+    const now = Date.now();
+    if (now - target.lastHitAt < 600) return;
+    target.lastHitAt = now;
+
+    const damage = Math.max(1, Math.min(5, Math.floor(Number(data.damage) || 1)));
+    target.hp = Math.max(0, target.hp - damage);
+
+    io.to(code).emit('playerDamaged', {
+      id: target.id,
+      hp: target.hp,
+      damage,
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      knockback: dx >= 0 ? 1 : -1
+    });
+  });
+
+  // PLAYER RESPAWN
+  socket.on('playerRespawn', data => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    const player = room && room.players.get(socket.id);
+    if (!player) return;
+
+    player.hp = 10;
+    if (data && Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
+      player.x = Math.max(0, Math.min(WORLD_WIDTH * 32 - 20, Number(data.x)));
+      player.y = Math.max(0, Math.min(WORLD_HEIGHT * 32 - 56, Number(data.y)));
+    }
+    io.to(code).emit('playerMoved', publicPlayer(player));
   });
 
   socket.on('blockChange', data => {

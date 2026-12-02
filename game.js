@@ -81,6 +81,18 @@ function connectOnline(action,code){
  socket.on('playerJoined',p=>{remotePlayers[p.id]=p;say((p.name||'A player')+' joined!');});
  socket.on('playerMoved',p=>{if(p.id!==socket.id)remotePlayers[p.id]=p;});
  socket.on('playerLeft',id=>{delete remotePlayers[id];});
+ socket.on('playerDamaged', data => {
+  if (!data) return;
+  if (data.id === socket.id) {
+   P.hp=data.hp;P.inv=40;P.vx=data.knockback*6;P.vy=-5;
+   shake=8;say(data.attackerName+' hit you!');
+   burst(P.x+P.w/2,P.y+P.h/2,'#ff3333',15);
+  } else if (remotePlayers[data.id]) {
+   remotePlayers[data.id].hp=data.hp;
+  }
+  if (data.attackerId===socket.id)
+   say('You hit '+(remotePlayers[data.id]?.name||'another player')+' for '+data.damage+' damage!');
+ });
  socket.on('blockChanged',b=>{if(dim===0){applyingRemote=true;set(b.x,b.y,b.v);applyingRemote=false;}});
  socket.on('roomError',m=>{say(m||'Could not join that room.');stopOnline();mode=null;screen='online';});
  socket.on('disconnect',()=>{if(multiplayer){say('Disconnected from multiplayer server.');multiplayer=false;remotePlayers={};}});
@@ -253,11 +265,28 @@ function use(){const t=tile();if(!near(t))return;const it=bar[sel];
  const r={x:t.x*T,y:t.y*T};if(r.x<P.x+P.w&&r.x+T>P.x&&r.y<P.y+P.h&&r.y+T>P.y)return;
  set(t.x,t.y,it);inv[it]--;snd(220,.06)}
 function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*6,vy:-Math.random()*5,l:30,c})}
-function mobAt(){const wx=mx+cam.x,wy=my+cam.y;return mobs.some(m=>wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h)}
+function mobAt(){const wx=mx+cam.x,wy=my+cam.y;return mobs.some(m=>wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h)||(multiplayer&&Object.values(remotePlayers).some(rp=>rp&&wx>rp.x&&wx<rp.x+20&&wy>rp.y&&wy<rp.y+56))}
 function shoot(){if(gunCD>0)return;gunCD=12;const px=P.x+P.w/2,py=P.y+20,a=Math.atan2(my+cam.y-py,mx+cam.x-px);
  lasers.push({x:px,y:py,vx:Math.cos(a)*16,vy:Math.sin(a)*16,l:50});snd(1400,.12,'sawtooth',.06)}
 function damage(m,d){m.hp-=d;m.vx=Math.sign(m.x-P.x)*6;m.vy=-5;m.hurt=10;snd(150,.1);if(m.hp<=0)kill(m)}
 function hitMob(){const wx=mx+cam.x,wy=my+cam.y;for(const m of mobs)if(wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h&&Math.hypot(m.x-P.x,m.y-P.y)<T*5){damage(m,[1,3,5][bar[sel]=='sword'?inv.sword||0:0]);return 1}return 0}
+function hitRemotePlayer(){
+ if(!multiplayer||!socket||!socket.connected)return 0;
+ const wx=mx+cam.x,wy=my+cam.y;
+ for(const id in remotePlayers){
+  const rp=remotePlayers[id];
+  if(!rp||rp.hp<=0)continue;
+  if(wx>rp.x&&wx<rp.x+20&&wy>rp.y&&wy<rp.y+56){
+   const distance=Math.hypot(P.x+P.w/2-(rp.x+10),P.y+P.h/2-(rp.y+28));
+   if(distance>T*5){say('Get closer to hit that player!');return 1}
+   let damage=1;
+   if(bar[sel]==='sword'){if(inv.sword===1)damage=3;if(inv.sword===2)damage=5}
+   socket.emit('playerHit',{targetId:id,damage});
+   return 1;
+  }
+ }
+ return 0;
+}
 function kill(m){if(m.dead)return;{burst(m.x+m.w/2,m.y+m.h/2,m.c,20);m.dead=1;if(m.wool){inv.wool++;say('U GOT +1 WOOL!')}
  if(m.voider){inv[9]+=8;inv[10]+=8;inv.pball=1;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c77dff',60);say('U DEFEATED THE VOIDER! +8 diamonds, +8 emeralds, Portal Ball!');snd(880,.6,'sine',.15)}
  else if(m.kai){inv[8]+=3;inv[9]+=1;shake=20;burst(m.x+m.w/2,m.y+m.h/2,'#7fe8ff',40);say('U DEFEATED KAI! +3 iron, +1 diamond');snd(880,.5,'sine',.15)}
@@ -276,7 +305,7 @@ function update(){
   travelTo(dim==2?0:2);
  }
  if(P.y>H*T){if(dim){travel();P.inv=0;hurt(3,0);say('You fell out of the world!')}else P.y=0}
- if(mDown==0){if(hitCD--<=0&&hitMob())hitCD=15;else{const t=tile();if(solid(t.x,t.y)&&near(t)&&get(t.x,t.y)!=11){
+ if(mDown==0){if(hitCD--<=0&&(hitMob()||hitRemotePlayer()))hitCD=15;else{const t=tile();if(solid(t.x,t.y)&&near(t)&&get(t.x,t.y)!=11){
   if(!mineAt||mineAt.x!=t.x||mineAt.y!=t.y){mineAt=t;mineT=0}const b=get(t.x,t.y);const need=b>=7?40:b==3?30:b==6?6:15;
   if(++mineT%6==0)snd(100+Math.random()*60,.04,'triangle',.05);
   if(mineT>=need||mode=='c'||mode=='z'){set(t.x,t.y,0);inv[b]=(inv[b]||0)+1;burst(t.x*T+16,t.y*T+16,B[b].ore||B[b].c,12);mineAt=null;snd(80,.1,'sawtooth');shake=3}}else mineAt=null}}
@@ -306,7 +335,14 @@ function update(){
  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.l--}parts=parts.filter(p=>p.l>0);
  cam.x+=(P.x-sw/2-cam.x)*.12;cam.y+=(P.y-sh/2-cam.y)*.12;
  if(multiplayer&&socket&&socket.connected&&performance.now()-lastNetSend>50){lastNetSend=performance.now();socket.emit('playerMove',{x:P.x,y:P.y});}
- if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;say('You died!')}
+ if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;
+if(multiplayer && socket && socket.connected) {
+  socket.emit('playerRespawn',{
+    x:P.x,
+    y:P.y
+  });
+}
+say('You died!')}
  if(!isNight()&&time%600==0&&P.hp<10)P.hp++}
 function hurt(d,dir){if(P.inv||mode=='c'||mode=='z')return;P.hp-=d;P.inv=40;P.vx=0;P.vy=-6;P.x+=dir*-0;shake=6;snd(120,.2,'sawtooth')}
 function explode(m){const cx=Math.floor((m.x+m.w/2)/T),cy=Math.floor((m.y+m.h/2)/T);

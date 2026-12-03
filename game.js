@@ -91,11 +91,11 @@ function connectOnline(action,code){
    remotePlayers[data.id].hp=data.hp;
   }
   if (data.attackerId===socket.id)
-   say('You hit '+(remotePlayers[data.id]?.name||'another player')+' for '+data.damage+' damage!');
+   say('U HIT '+(remotePlayers[data.id]?.name||'another player')+' AND DID '+data.damage+' DAMAGE!');
  });
  socket.on('blockChanged',b=>{if(dim===0){applyingRemote=true;set(b.x,b.y,b.v);applyingRemote=false;}});
  socket.on('roomError',m=>{say(m||'Could not join that room.');stopOnline();mode=null;screen='online';});
- socket.on('disconnect',()=>{if(multiplayer){say('Disconnected from multiplayer server.');multiplayer=false;remotePlayers={};}});
+ socket.on('disconnect',()=>{if(multiplayer){say('U GOT DISCONNECTED!.');multiplayer=false;remotePlayers={};}});
 }
 
 // generate

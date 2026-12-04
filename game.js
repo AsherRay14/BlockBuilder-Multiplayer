@@ -10,10 +10,11 @@ const B=[null,
 {n:'Wood',c:'#a0743c',d:'#6b4a22',stripe:1},{n:'Planks',c:'#c49a5a',d:'#9c7840',plank:1},{n:'Leaves',c:'#3e9b2f',d:'#2d7a22'},
 {n:'Coal',c:'#888',d:'#6d6d6d',ore:'#222'},{n:'Iron',c:'#888',d:'#6d6d6d',ore:'#d8a77a'},{n:'Diamond',c:'#4ef0e6',d:'#25b9b2'},
 {n:'Emerald',c:'#888',d:'#6d6d6d',ore:'#2ee05a'},{n:'Bedrock',c:'#333',d:'#111'},{n:'Bed',bed:1},{n:'Void Stone',c:'#2a1f3d',d:'#3d2d5a'},{n:'Void Crystal',c:'#2a1f3d',d:'#3d2d5a',ore:'#c77dff'}];
+// THE DOOM blocks: 15 Doom Rock, 16 Ember Block, 17 Lava (lava hurts and can't be mined)
+B[15]={n:'Doom Rock',c:'#5a1a14',d:'#3a0f0b'};B[16]={n:'Ember Block',c:'#5a1a14',d:'#3a0f0b',ore:'#ff7a1a'};B[17]={n:'Lava',c:'#e8470c',d:'#ff8a1f',ore:'#ffd23f'};
 const MOBS={chicken:{c:'#fff',w:16,h:16,hp:2},pig:{c:'#f4a3b4',w:26,h:18,hp:3},cow:{c:'#5a3b26',s:'#fff',w:30,h:22,hp:4},sheep:{c:'#eee',w:28,h:20,hp:3,wool:1},
  zombie:{c:'#3f9e5a',s:'#3a5bb0',w:18,h:56,hp:5,bad:1},blaster:{c:'#e0662e',w:18,h:46,hp:4,bad:1,boom:1},slime:{c:'#6fdc5a',w:24,h:24,hp:3,bad:1,slime:1},boss:{c:'#2a1840',w:64,h:96,hp:40,max:40,bad:1,boss:1,name:'Shadow King'},voider:{c:'#7100a8',w:60,h:90,hp:60,max:60,bad:1,boss:1,voider:1,name:'The Voider'}};
 MOBS.kai={c:'#1f8a8a',w:22,h:56,hp:15,max:15,bad:1,boss:1,kai:1,name:'Kai the Storm Fighter'};
-MOBS.fire={c:'#e0662e',w:40,h:64,hp:50,max:50,bad:1,boss:1,fire:1,name:'Fire Prince'};
 let shots=[];
 function kaiAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y-m.y;if(!m.ch&&!m.beam)m.dir=Math.sign(dx)||1;
  if(m.beam){m.beam--;m.vx=0;const bx=m.dir>0?m.x+m.w:m.x-T*12,by=m.y+16;
@@ -23,11 +24,6 @@ function kaiAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y-m.y;if(!m.ch&&!m.beam)m.
   if(m.on&&Math.random()<.01)m.vy=-10}
  if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(1,-m.dir);
  m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on)m.vy=-10}
-function fireAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y+20-(m.y+20),d=Math.hypot(dx,dy);m.dir=Math.sign(dx)||1;
- m.vx=d>T*6?m.dir*1.8:d<T*4?-m.dir*1.8:0;
- if(m.t<0&&d<T*9){m.t=70;const a=Math.atan2(dy,dx);shots.push({x:m.x+m.w/2,y:m.y+20,vx:Math.cos(a)*7,vy:Math.sin(a)*7,l:120,kind:'fire'});snd(200,.2,'sawtooth',.1)}
- if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(2,-m.dir);
- m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on)m.vy=-10}
 function rocket(){if(gunCD>0)return;gunCD=30;if(inv.ammo!==Infinity)inv.ammo--;const px=P.x+P.w/2,py=P.y+20,a=Math.atan2(my+cam.y-py,mx+cam.x-px);
  shots.push({x:px,y:py,vx:Math.cos(a)*12,vy:Math.sin(a)*12,l:90,kind:'rocket'});snd(120,.3,'sawtooth',.12);shake=4}
 function craftAmmo(){if(inv[10]>=3){inv[10]-=3;inv.ammo+=10;say('U MADE 10 ROCKETS!');snd(700,.2,'sine')}else say('10 rockets need 3 emeralds')}
@@ -36,8 +32,7 @@ function boom(x,y){const cx=Math.floor(x/T),cy=Math.floor(y/T);
  for(const m of mobs)if(!m.dead&&Math.hypot(m.x+m.w/2-x,m.y+m.h/2-y)<T*3)damage(m,8);
  burst(x,y,'#ddd',40);burst(x,y,'#f80',30);shake=16;snd(60,.5,'sawtooth',.2)}
 function updShots(){for(const s of shots){s.x+=s.vx;s.y+=s.vy;s.l--;const hit=solid(Math.floor(s.x/T),Math.floor(s.y/T));
- if(s.kind=='void'){parts.push({x:s.x,y:s.y,vx:0,vy:0,l:8,c:'#c77dff'});if(s.x>P.x&&s.x<P.x+P.w&&s.y>P.y&&s.y<P.y+P.h){hurt(2,0);s.l=0}if(hit)s.l=0}else if(s.kind=='fire'){parts.push({x:s.x,y:s.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,l:12,c:Math.random()<.5?'#ff8020':'#ffd040'});
-  if(s.x>P.x&&s.x<P.x+P.w&&s.y>P.y&&s.y<P.y+P.h){hurt(2,0);s.l=0}if(hit)s.l=0;if(!s.l)burst(s.x,s.y,'#ff6020',10)}
+ if(s.kind=='void'){parts.push({x:s.x,y:s.y,vx:0,vy:0,l:8,c:'#c77dff'});if(s.x>P.x&&s.x<P.x+P.w&&s.y>P.y&&s.y<P.y+P.h){hurt(2,0);s.l=0}if(hit)s.l=0}
  else{parts.push({x:s.x,y:s.y,vx:0,vy:0,l:15,c:'#bbb'});if(hit||mobs.some(m=>!m.dead&&s.x>m.x&&s.x<m.x+m.w&&s.y>m.y&&s.y<m.y+m.h))s.l=0;if(s.l<=0)boom(s.x,s.y)}}
  shots=shots.filter(s=>s.l>0)}
 function voiderAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
@@ -52,11 +47,11 @@ function bossAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
   m.vx=m.dir*1.3;if(m.t<0&&Math.abs(dx)<T*14){m.t=120+Math.random()*60;m.vy=-13;m.vx=Math.max(-6,Math.min(6,dx/40));m.air=1}}
  if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(2,-m.dir);
  m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on){m.vy=-10;m.air=1}}
-const EGGS=['chicken','pig','cow','sheep','zombie','blaster','slime','kai','boss','fire','voider'];
-let bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,'sword','gun','baz','pball'],lasers=[],gunCD=0,mode=null,lastSp=0,hardcoreDead=false;
-function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=14;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(EGGS);for(let i=1;i<=14;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
+const EGGS=['chicken','pig','cow','sheep','zombie','blaster','slime','kai','boss','voider'];
+let bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'],lasers=[],gunCD=0,mode=null,lastSp=0,hardcoreDead=false;
+function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=16;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(multiplayer?EGGS.filter(e=>!MOBS[e].bad):EGGS);for(let i=1;i<=16;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':multiplayer?'Peaceful Survival: no monsters, just friends!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
 function tapSpace(){if(mode!='c')return;const n=performance.now();if(n-lastSp<300){P.fly=!P.fly;P.vy=0;say(P.fly?'Flying':'Landed')}lastSp=n}
-const inv={wool:0,ammo:0};for(let i=1;i<=14;i++)inv[i]=i<7?20:0;
+const inv={wool:0,ammo:0};for(let i=1;i<=16;i++)inv[i]=i<7?20:0;
 let welcomeTimer=0;
 let screen='home';
 let showFirstWelcome=false;
@@ -66,36 +61,27 @@ let time=0;const DAY=7200,NIGHT=7200;const isNight=()=>time%(DAY+NIGHT)>=DAY;let
 const say=s=>{msg=s;msgT=150};
 let sel=0;
 let w=new Uint8Array(W*H),dim=0;
-let socket=null,multiplayer=false,roomCode='',playerName='Player',remotePlayers={},lastNetSend=0,applyingRemote=false;
+let socket=null,multiplayer=false,roomCode='',playerName='Player',remotePlayers={},lastNetSend=0,applyingRemote=false,chatLog=[],chatOpen=false,chatText='';
 const get=(x,y)=>x<0||x>=W||y<0?0:y>=H?(dim?0:11):w[y*W+x];
 const set=(x,y,v)=>{if(x>=0&&x<W&&y>=0&&y<H){w[y*W+x]=v;if(multiplayer&&!applyingRemote&&socket&&socket.connected&&dim===0)socket.emit('blockChange',{x,y,v});}};
-function stopOnline(){multiplayer=false;roomCode='';remotePlayers={};if(socket){socket.disconnect();socket=null;}}
-function connectOnline(action,code){
+function stopOnline(){multiplayer=false;roomCode='';remotePlayers={};chatLog=[];chatOpen=false;chatText='';if(socket){socket.disconnect();socket=null;}}
+function addChat(name,text,sys){chatLog.push({name,text,sys,t:performance.now()});if(chatLog.length>30)chatLog.shift()}
+function connectOnline(action,code,hostMode){
  if(typeof io!=='function'){say('Socket.IO is missing. Start the BlockBuilder server and check index.html.');return;}
  playerName=(prompt('Choose your player name:','Player')||'Player').trim().slice(0,16)||'Player';
- if(action==='create')startMode('s');
+ if(action==='create'){multiplayer=true;startMode(hostMode||'s');}
  socket=io();
- socket.on('connect',()=>{if(action==='create')socket.emit('createRoom',{name:playerName,world:Array.from(worlds[0])});else socket.emit('joinRoom',{name:playerName,code});});
+ socket.on('connect',()=>{if(action==='create')socket.emit('createRoom',{name:playerName,mode:hostMode||'s',world:Array.from(worlds[0])});else socket.emit('joinRoom',{name:playerName,code});});
  socket.on('roomCreated',data=>{multiplayer=true;roomCode=data.code;remotePlayers={};say('Room '+roomCode+' created! Share the code with friends.');});
- socket.on('roomJoined',data=>{multiplayer=true;roomCode=data.code;remotePlayers=data.players||{};startMode('s');worlds[0]=new Uint8Array(data.world);w=worlds[0];dim=0;P.x=(W/2)*T;P.y=(hgt[Math.floor(W/2)]-3)*T;P.vx=P.vy=0;cam.x=P.x-sw/2;cam.y=P.y-sh/2;say('Joined room '+roomCode+'!');});
- socket.on('playerJoined',p=>{remotePlayers[p.id]=p;say((p.name||'A player')+' joined!');});
+ socket.on('roomJoined',data=>{multiplayer=true;roomCode=data.code;remotePlayers=data.players||{};startMode(data.mode||'s');worlds[0]=new Uint8Array(data.world);w=worlds[0];dim=0;P.x=(W/2)*T;P.y=(hgt[Math.floor(W/2)]-3)*T;P.vx=P.vy=0;cam.x=P.x-sw/2;cam.y=P.y-sh/2;say('Joined room '+roomCode+'!');});
+ socket.on('playerJoined',p=>{remotePlayers[p.id]=p;say((p.name||'A player')+' joined!');addChat('',(p.name||'A player')+' joined the room',1);});
  socket.on('playerMoved',p=>{if(p.id!==socket.id)remotePlayers[p.id]=p;});
- socket.on('playerLeft',id=>{delete remotePlayers[id];});
- socket.on('playerDamaged', data => {
-  if (!data) return;
-  if (data.id === socket.id) {
-   P.hp=data.hp;P.inv=40;P.vx=data.knockback*6;P.vy=-5;
-   shake=8;say(data.attackerName+' hit you!');
-   burst(P.x+P.w/2,P.y+P.h/2,'#ff3333',15);
-  } else if (remotePlayers[data.id]) {
-   remotePlayers[data.id].hp=data.hp;
-  }
-  if (data.attackerId===socket.id)
-   say('U HIT '+(remotePlayers[data.id]?.name||'another player')+' AND DID '+data.damage+' DAMAGE!');
- });
+ socket.on('playerLeft',id=>{const p=remotePlayers[id];if(p)addChat('',(p.name||'A player')+' left the room',1);delete remotePlayers[id];});
+ socket.on('chat',c=>{if(c&&c.text)addChat(c.name||'Player',String(c.text))});
  socket.on('blockChanged',b=>{if(dim===0){applyingRemote=true;set(b.x,b.y,b.v);applyingRemote=false;}});
  socket.on('roomError',m=>{say(m||'Could not join that room.');stopOnline();mode=null;screen='online';});
- socket.on('disconnect',()=>{if(multiplayer){say('U GOT DISCONNECTED!.');multiplayer=false;remotePlayers={};}});
+ socket.on('disconnect',()=>{if(multiplayer){say('Disconnected from multiplayer server.');multiplayer=false;remotePlayers={};}});
+ socket.on('connect_error',()=>{say('Could not reach the BlockBuilder server. Is it running?');stopOnline();mode=null;screen='online';});
 }
 
 // generate
@@ -116,7 +102,31 @@ function genLoot(){
  }
  return v;
 }
-let worlds=[w,genVoid(),genLoot()],savedPos=[null,null,null],savedMobs=[[],[],[]];
+function genDoom(){
+ const v=new Uint8Array(W*H),put=(x,y,b)=>{if(x>=0&&x<W&&y>=0&&y<H)v[y*W+x]=b};
+ const h=[],lv=[];
+ for(let x=0;x<W;x++){h[x]=Math.round(40+Math.sin(x*.07)*4+Math.sin(x*.19)*2+Math.sin(x*.031)*5);lv[x]=0}
+ for(let x=W/2-8;x<=W/2+8;x++)h[x]=40; // flat, lava-free landing zone in the middle
+ for(let i=0;i<9;i++){ // lava lakes
+  const wd=6+(Math.random()*9|0),a=8+(Math.random()*(W-wd-17)|0),b=a+wd;
+  if(b>W/2-14&&a<W/2+14)continue;
+  const L=Math.max(h[a-1],h[b+1]);
+  for(let x=a;x<=b;x++){h[x]=L+3+(Math.random()*3|0);lv[x]=L}
+ }
+ for(let x=0;x<W;x++){
+  if(lv[x])for(let y=lv[x];y<h[x];y++)put(x,y,17);
+  for(let y=h[x];y<H;y++){const d=y-h[x],r=Math.random();
+   put(x,y,y==H-1?11:r<.05?16:d>10&&r<.065?9:d>4&&r<.09?8:15)}
+ }
+ for(let i=0;i<14;i++){ // tall rock spires with a glowing ember on top
+  const x=6+(Math.random()*(W-12)|0);
+  if(Math.abs(x-W/2)<12||lv[x])continue;
+  const ht=5+(Math.random()*9|0);
+  for(let j=1;j<=ht;j++)put(x,h[x]-j,15);
+  put(x,h[x]-ht-1,16);
+ }
+ return v}
+let worlds=[w,genVoid(),genLoot(),genDoom()],savedPos=[null,null,null,null],savedMobs=[[],[],[],[]];
 function travelTo(target){
  savedPos[dim]={x:P.x,y:P.y};savedMobs[dim]=mobs;
  dim=target;w=worlds[dim];mobs=savedMobs[dim];shots=[];lasers=[];
@@ -124,26 +134,28 @@ function travelTo(target){
  if(s){P.x=s.x;P.y=s.y}
  else if(dim==0){P.x=W/2*T;P.y=(hgt[W/2]-3)*T}
  else if(dim==1){P.x=W/2*T;P.y=40*T-P.h}
+ else if(dim==3){P.x=W/2*T;let y=0;while(y<H&&!solid(W/2,y))y++;P.y=y*T-P.h}
  else{P.x=W/2*T;let y=0;while(y<H&&!get(W/2,y))y++;P.y=y*T-P.h}
  P.vy=0;P.vx=0;cam.x=P.x-sw/2;cam.y=P.y-sh/2;diamondPortalCD=60;
- burst(P.x+10,P.y+28,dim==2?'#4ef0e6':'#c77dff',40);shake=12;
+ burst(P.x+10,P.y+28,dim==2?'#4ef0e6':dim==3?'#ff6a1a':'#c77dff',40);shake=12;
  snd(200,.5,'sine',.15);snd(600,.5,'sine',.1);
- say(dim==1?'Welcome to THE VOID':dim==2?'Welcome to LOOT WORLD':'Back to the Overworld');
+ say(dim==1?'Welcome to THE VOID':dim==2?'Welcome to LOOT WORLD':dim==3?'Welcome to THE DOOM':'Back to the Overworld');
 }
-function travel(){travelTo(dim==2?0:dim^1)}
-const solid=(x,y)=>{const b=get(x,y);return b>0&&b!=12};
+function travel(){travelTo(dim==0?1:0)}
+const solid=(x,y)=>{const b=get(x,y);return b>0&&b!=12&&b!=17};
 const P={x:W/2*T,y:(hgt[W/2]-3)*T,vx:0,vy:0,w:20,h:56,hp:10,on:0,inv:0};
 let mobs=[],parts=[],shake=0,cam={x:0,y:0},diamondPortalCD=0;
 
 // A portal is a 4-block-wide by 6-block-tall rectangle.
-// Its complete outside border must be diamond blocks (block ID 9).
-function standingInDiamondPortal(){
+// Its complete outside border must be diamond blocks (block ID 9) for LOOT WORLD,
+// or Void Crystal blocks (block ID 14) for THE DOOM.
+function standingInPortal(frame){
  const px=Math.floor((P.x+P.w/2)/T),py=Math.floor((P.y+P.h/2)/T);
  for(let top=py-5;top<=py;top++)for(let left=px-3;left<=px;left++){
   let valid=true;
   for(let y=0;y<6&&valid;y++)for(let x=0;x<4;x++){
    const border=x==0||x==3||y==0||y==5;
-   if(border?get(left+x,top+y)!=9:get(left+x,top+y)!=0){valid=false;break}
+   if(border?get(left+x,top+y)!=frame:get(left+x,top+y)!=0){valid=false;break}
   }
   const inside=P.x+P.w>(left+1)*T&&P.x<(left+3)*T&&
    P.y+P.h>(top+1)*T&&P.y<(top+5)*T;
@@ -162,8 +174,13 @@ addEventListener('keydown',e=>{
  au();
  if(!mode){
   if(e.code=='Escape'){
-   if(screen=='online'||screen=='modes')screen='home';
+   if(screen=='hostmode')screen='online';else if(screen=='online'||screen=='modes')screen='home';
    return;
+  }
+  if(screen=='hostmode'){
+   if(e.code=='KeyS')connectOnline('create',null,'s');
+   if(e.code=='KeyC')connectOnline('create',null,'c');
+   if(e.code=='KeyZ')connectOnline('create',null,'z');
   }
   if(screen=='modes'){
    if(e.code=='KeyS')startMode('s');
@@ -174,6 +191,15 @@ addEventListener('keydown',e=>{
   }
   return;
  }
+ if(chatOpen){
+  e.preventDefault();
+  if(e.code=='Enter'){const t=chatText.trim();if(t&&socket&&socket.connected)socket.emit('chat',{text:t});chatOpen=false;chatText=''}
+  else if(e.code=='Escape'){chatOpen=false;chatText=''}
+  else if(e.code=='Backspace')chatText=chatText.slice(0,-1);
+  else if(e.key.length==1&&!e.ctrlKey&&!e.metaKey&&chatText.length<80)chatText+=e.key;
+  return;
+ }
+ if(multiplayer&&(e.code=='Enter'||e.code=='KeyT')&&!e.repeat){e.preventDefault();chatOpen=true;chatText='';for(const c in k)k[c]=0;return}
  if(e.code=='KeyV')saveGame();
  if(e.code=='KeyL')loadGame();
  if(e.code=='Escape'){
@@ -199,9 +225,18 @@ cv.addEventListener('pointerdown',e=>{au();mx=e.clientX;my=e.clientY;
   }
   if(screen=='online'){
    if(mx>sw/2-145&&mx<sw/2+145){
-    if(my>sh/2-45&&my<sh/2+20)connectOnline('create');
+    if(my>sh/2-45&&my<sh/2+20)screen='hostmode';
     else if(my>sh/2+30&&my<sh/2+95){const code=(prompt('Enter your friends’ room code:','')||'').trim().toUpperCase();if(code)connectOnline('join',code);}
     else if(my>sh/2+105&&my<sh/2+175)screen='home';
+   }
+   return;
+  }
+  if(screen=='hostmode'){
+   if(Math.abs(mx-sw/2)<150){
+    if(my>sh/2-120&&my<sh/2-60)connectOnline('create',null,'s');
+    else if(my>sh/2-45&&my<sh/2+15)connectOnline('create',null,'c');
+    else if(my>sh/2+30&&my<sh/2+90)connectOnline('create',null,'z');
+    else if(my>sh/2+105&&my<sh/2+165)screen='online';
    }
    return;
   }
@@ -265,48 +300,37 @@ function use(){const t=tile();if(!near(t))return;const it=bar[sel];
  const r={x:t.x*T,y:t.y*T};if(r.x<P.x+P.w&&r.x+T>P.x&&r.y<P.y+P.h&&r.y+T>P.y)return;
  set(t.x,t.y,it);inv[it]--;snd(220,.06)}
 function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*6,vy:-Math.random()*5,l:30,c})}
-function mobAt(){const wx=mx+cam.x,wy=my+cam.y;return mobs.some(m=>wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h)||(multiplayer&&Object.values(remotePlayers).some(rp=>rp&&wx>rp.x&&wx<rp.x+20&&wy>rp.y&&wy<rp.y+56))}
+function mobAt(){const wx=mx+cam.x,wy=my+cam.y;return mobs.some(m=>wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h)}
 function shoot(){if(gunCD>0)return;gunCD=12;const px=P.x+P.w/2,py=P.y+20,a=Math.atan2(my+cam.y-py,mx+cam.x-px);
  lasers.push({x:px,y:py,vx:Math.cos(a)*16,vy:Math.sin(a)*16,l:50});snd(1400,.12,'sawtooth',.06)}
 function damage(m,d){m.hp-=d;m.vx=Math.sign(m.x-P.x)*6;m.vy=-5;m.hurt=10;snd(150,.1);if(m.hp<=0)kill(m)}
 function hitMob(){const wx=mx+cam.x,wy=my+cam.y;for(const m of mobs)if(wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h&&Math.hypot(m.x-P.x,m.y-P.y)<T*5){damage(m,[1,3,5][bar[sel]=='sword'?inv.sword||0:0]);return 1}return 0}
-function hitRemotePlayer(){
- if(!multiplayer||!socket||!socket.connected)return 0;
- const wx=mx+cam.x,wy=my+cam.y;
- for(const id in remotePlayers){
-  const rp=remotePlayers[id];
-  if(!rp||rp.hp<=0)continue;
-  if(wx>rp.x&&wx<rp.x+20&&wy>rp.y&&wy<rp.y+56){
-   const distance=Math.hypot(P.x+P.w/2-(rp.x+10),P.y+P.h/2-(rp.y+28));
-   if(distance>T*5){say('Get closer to hit that player!');return 1}
-   let damage=1;
-   if(bar[sel]==='sword'){if(inv.sword===1)damage=3;if(inv.sword===2)damage=5}
-   socket.emit('playerHit',{targetId:id,damage});
-   return 1;
-  }
- }
- return 0;
-}
 function kill(m){if(m.dead)return;{burst(m.x+m.w/2,m.y+m.h/2,m.c,20);m.dead=1;if(m.wool){inv.wool++;say('U GOT +1 WOOL!')}
  if(m.voider){inv[9]+=8;inv[10]+=8;inv.pball=1;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c77dff',60);say('U DEFEATED THE VOIDER! +8 diamonds, +8 emeralds, Portal Ball!');snd(880,.6,'sine',.15)}
  else if(m.kai){inv[8]+=3;inv[9]+=1;shake=20;burst(m.x+m.w/2,m.y+m.h/2,'#7fe8ff',40);say('U DEFEATED KAI! +3 iron, +1 diamond');snd(880,.5,'sine',.15)}
- else if(m.fire){inv.baz=1;if(inv.ammo!==Infinity)inv.ammo+=10;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#ff8020',60);say('U DEFEATED THE FIRE PRINCE & GOT A BAZOOKA +10 ROCKETS!');snd(880,.6,'sine',.15)}
  else if(m.boss){inv[9]+=5;inv[10]+=5;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c080ff',60);say('U DEFEATED THE SHADOW KING! +5 diamonds, +5 emeralds');snd(880,.6,'sine',.15)}
  if(m.slime&&m.w>14)for(let i=0;i<2;i++){addMob('slime',m.x+i*10,m.y+m.h);const s=mobs[mobs.length-1];s.w=s.h=12;s.hp=1}}}
+function mineNeed(b){return b>=15?20:b>=7?40:b==3?30:b==6?6:15}
 let hitCD=0;
 function update(){
  const sp=4;P.vx=(k.ArrowRight||k.KeyD?sp:0)-(k.ArrowLeft||k.KeyA?sp:0);
  const up=k.Space||k.ArrowUp||k.KeyW,dn=k.KeyS||k.ArrowDown||k.ShiftLeft;
+ const lavaAt=yy=>get(Math.floor((P.x+P.w/2)/T),Math.floor(yy/T))==17,inLava=lavaAt(P.y+P.h-4)||lavaAt(P.y+P.h/2);
  if(P.fly){P.vx*=1.5;P.vy=(up?-6:0)+(dn?6:0);collide(P);if(P.on&&dn)P.fly=0}
+ else if(inLava){P.vy=Math.min(P.vy+.25,2.5);if(up)P.vy=-4.5;collide(P);hurt(1,0)}
  else{if(up&&P.on)P.vy=-9.5;P.vy=Math.min(P.vy+.5,15);collide(P)}
  if(diamondPortalCD>0)diamondPortalCD--;
- else if(mode&&standingInDiamondPortal()){
+ else if(mode&&standingInPortal(9)){
   diamondPortalCD=60;
   travelTo(dim==2?0:2);
  }
+ else if(mode&&standingInPortal(14)){
+  diamondPortalCD=60;
+  travelTo(dim==3?0:3);
+ }
  if(P.y>H*T){if(dim){travel();P.inv=0;hurt(3,0);say('You fell out of the world!')}else P.y=0}
- if(mDown==0){if(hitCD--<=0&&(hitMob()||hitRemotePlayer()))hitCD=15;else{const t=tile();if(solid(t.x,t.y)&&near(t)&&get(t.x,t.y)!=11){
-  if(!mineAt||mineAt.x!=t.x||mineAt.y!=t.y){mineAt=t;mineT=0}const b=get(t.x,t.y);const need=b>=7?40:b==3?30:b==6?6:15;
+ if(mDown==0){if(hitCD--<=0&&hitMob())hitCD=15;else{const t=tile();if(solid(t.x,t.y)&&near(t)&&get(t.x,t.y)!=11){
+  if(!mineAt||mineAt.x!=t.x||mineAt.y!=t.y){mineAt=t;mineT=0}const b=get(t.x,t.y);const need=mineNeed(b);
   if(++mineT%6==0)snd(100+Math.random()*60,.04,'triangle',.05);
   if(mineT>=need||mode=='c'||mode=='z'){set(t.x,t.y,0);inv[b]=(inv[b]||0)+1;burst(t.x*T+16,t.y*T+16,B[b].ore||B[b].c,12);mineAt=null;snd(80,.1,'sawtooth');shake=3}}else mineAt=null}}
  if(P.inv>0)P.inv--;if(gunCD>0)gunCD--;
@@ -314,7 +338,7 @@ function update(){
   if(solid(Math.floor(L.x/T),Math.floor(L.y/T))){L.l=0;burst(L.x,L.y,'#ff3b3b',6);break}
   for(const m of mobs)if(!m.dead&&L.x>m.x&&L.x<m.x+m.w&&L.y>m.y&&L.y<m.y+m.h){damage(m,3);L.l=0;burst(L.x,L.y,'#ff3b3b',8);break}}L.l--}
  lasers=lasers.filter(L=>L.l>0);updShots();
- if(mode!='z')for(const m of mobs){m.t--;if(m.hurt)m.hurt--;if(m.kai){kaiAI(m);continue}if(m.fire){fireAI(m);continue}if(m.voider){voiderAI(m);continue}if(m.boss){bossAI(m);continue}
+ if(mode!='z')for(const m of mobs){m.t--;if(m.hurt)m.hurt--;if(!m.boss&&get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-2)/T))==17){m.dead=1;burst(m.x+m.w/2,m.y+m.h/2,'#ff6a1a',14);continue}if(m.kai){kaiAI(m);continue}if(m.voider){voiderAI(m);continue}if(m.boss){bossAI(m);continue}
   if(m.bad){const dx=P.x-m.x;if(Math.abs(dx)<T*10)m.dir=Math.sign(dx)||1;
    if(m.boom&&Math.hypot(dx,P.y-m.y)<T*1.8){if(++m.fuse>60){explode(m);continue}}else m.fuse=Math.max(0,m.fuse-1);
    if(m.slime&&m.on&&m.t<0){m.t=50;m.vy=-8}
@@ -322,27 +346,22 @@ function update(){
   else if(m.t<0){m.t=60+Math.random()*120;m.dir=Math.random()<.4?0:Math.random()<.5?-1:1}
   if(!m.hurt)m.vx=m.slime&&m.on?0:m.dir*(m.bad?1.6:1);m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on)m.vy=-8;if(m.y>H*T)m.dead=1}
  if(mode=='z')mobs=[];mobs=mobs.filter(m=>!m.dead);
- const wasN=isNight();if(mode=='z')time=0;else time++;if(mode!='z'&&wasN&&!isNight()){for(const m of mobs)if(m.bad&&!m.boss){m.dead=1;burst(m.x,m.y,'#999',15)}say('The sun rises... monsters vanish')}
+ const wasN=isNight();if(mode=='z')time=0;else time++;if(mode!='z'&&wasN&&!isNight()&&dim!=3){for(const m of mobs)if(m.bad&&!m.boss){m.dead=1;burst(m.x,m.y,'#999',15)}say('The sun rises... monsters vanish')}
  if(mode!='z'&&!wasN&&isNight()){const n=Math.floor(time/(DAY+NIGHT))+1;
-  if(dim==0&&(n%4==0||n==1)&&!mobs.some(m=>m.boss)){const kb=n==1;addMob(kb?'kai':'boss',P.x+T*12,P.y-T*6);say('Night '+n+': '+(kb?'KAI THE STORM FIGHTER CHALLENGES YOU!':'THE SHADOW KING HAS ARRIVED!'));shake=25;snd(50,1.2,'sawtooth',.25)}
-  else say('Night '+n+' falls... watch out!'+(n%4==3?' The boss comes next night!':''))}
- if(mode!='z'&&dim==1&&!mobs.some(m=>m.voider)&&Math.random()<.001){addMob('voider',P.x+T*8,P.y-T*3);say('THE VOIDER HAS FOUND YOU!');shake=18}
- if(mode!='z'&&!dim&&isNight()&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
+  if(!multiplayer&&dim==0&&(n%4==0||n==1)&&!mobs.some(m=>m.boss)){const kb=n==1;addMob(kb?'kai':'boss',P.x+T*12,P.y-T*6);say('Night '+n+': '+(kb?'KAI THE STORM FIGHTER CHALLENGES YOU!':'THE SHADOW KING HAS ARRIVED!'));shake=25;snd(50,1.2,'sawtooth',.25)}
+  else say(multiplayer?'Night '+n+' falls...':'Night '+n+' falls... watch out!'+(n%4==3?' The boss comes next night!':''))}
+ if(mode!='z'&&!multiplayer&&dim==1&&!mobs.some(m=>m.voider)&&Math.random()<.001){addMob('voider',P.x+T*8,P.y-T*3);say('THE VOIDER HAS FOUND YOU!');shake=18}
+ if(mode!='z'&&!multiplayer&&!dim&&isNight()&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;const r=Math.random();addMob(r<.45?'zombie':r<.75?'slime':'blaster',x*T,y*T)}}
+ if(mode!='z'&&!multiplayer&&dim==3&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
+  if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;if(y<H&&get(x,y-1)!=17){const r=Math.random();addMob(r<.45?'zombie':r<.8?'blaster':'slime',x*T,y*T)}}}
  if(mode!='z'&&!dim&&!isNight()&&Math.random()<.005&&mobs.filter(m=>!m.bad).length<10){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(10+Math.random()*12|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!get(x,y))y++;if(get(x,y)==2)addMob(['chicken','pig','cow','sheep'][Math.random()*4|0],x*T,y*T)}}
  if(msgT)msgT--;
  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.l--}parts=parts.filter(p=>p.l>0);
  cam.x+=(P.x-sw/2-cam.x)*.12;cam.y+=(P.y-sh/2-cam.y)*.12;
- if(multiplayer&&socket&&socket.connected&&performance.now()-lastNetSend>50){lastNetSend=performance.now();socket.emit('playerMove',{x:P.x,y:P.y});}
- if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;
-if(multiplayer && socket && socket.connected) {
-  socket.emit('playerRespawn',{
-    x:P.x,
-    y:P.y
-  });
-}
-say('You died!')}
+ if(multiplayer&&socket&&socket.connected&&performance.now()-lastNetSend>50){lastNetSend=performance.now();socket.emit('playerMove',{x:P.x,y:P.y,d:dim});}
+ if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;say('You died!')}
  if(!isNight()&&time%600==0&&P.hp<10)P.hp++}
 function hurt(d,dir){if(P.inv||mode=='c'||mode=='z')return;P.hp-=d;P.inv=40;P.vx=0;P.vy=-6;P.x+=dir*-0;shake=6;snd(120,.2,'sawtooth')}
 function explode(m){const cx=Math.floor((m.x+m.w/2)/T),cy=Math.floor((m.y+m.h/2)/T);
@@ -363,9 +382,6 @@ function drawMob(m,x,y){g.fillStyle=m.hurt?'#fff':m.c;
   g.fillStyle='#000';g.fillRect(m.dir<0?x+5:x+13,y+8,3,3);const hx=m.dir>0?x+m.w+4:x-4;
   if(m.ch){const r=4+(60-m.ch)/5;g.fillStyle='#7fe8ff';g.globalAlpha=.6+Math.random()*.4;g.beginPath();g.arc(hx,y+28,r,0,7);g.fill();g.globalAlpha=1}
   if(m.beam){const bx=m.dir>0?x+m.w:x-T*12;g.fillStyle='#7fe8ff';g.fillRect(bx,y+16,T*12,24);g.fillStyle='#fff';g.fillRect(bx,y+23,T*12,10)}return}
- if(m.fire){g.fillRect(x,y+18,m.w,m.h-18);g.fillStyle=m.hurt?'#fff':'#e8603a';g.fillRect(x+6,y,m.w-12,22);
-  for(let i=0;i<4;i++){g.fillStyle=Math.random()<.5?'#ff8020':'#ffd040';g.fillRect(x+6+i*8,y-8-Math.random()*8,7,10)}
-  g.fillStyle='#ffe060';g.fillRect(x+10,y+8,6,5);g.fillRect(x+m.w-16,y+8,6,5);g.fillStyle='#ffcc33';g.fillRect(x,y+30,m.w,5);return}
  if(m.boss){g.fillRect(x,y+20,m.w,m.h-20);g.fillRect(x+12,y,m.w-24,26);g.fillStyle='#ffcc33';for(let i=0;i<3;i++)g.fillRect(x+14+i*14,y-12+(i==1?-4:0),8,14);g.fillRect(x+12,y-2,m.w-24,4);
   g.fillStyle='#d040ff';g.fillRect(x+18,y+8,8,6);g.fillRect(x+m.w-26,y+8,8,6);g.fillStyle='#4a2a70';g.fillRect(x-8,y+28,10,40);g.fillRect(x+m.w-2,y+28,10,40);return}
  if(m.slime){g.globalAlpha=.8;g.fillRect(x,y,m.w,m.h);g.globalAlpha=1;g.fillStyle='#2d7a22';g.fillRect(x+m.w*.2,y+m.h*.3,m.w*.2,m.h*.2);g.fillRect(x+m.w*.6,y+m.h*.3,m.w*.2,m.h*.2);return}
@@ -378,19 +394,19 @@ function drawMob(m,x,y){g.fillStyle=m.hurt?'#fff':m.c;
   const hx=m.dir<0?x-8:x+m.w-4;g.fillRect(hx,y-6,12,12);if(m.s){g.fillStyle=m.s;g.fillRect(x+6,y+3,8,6)}
   g.fillStyle='#000';g.fillRect(hx+(m.dir<0?1:7),y-3,3,3)}}
 function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake-1);
- const gr=g.createLinearGradient(0,0,0,sh);gr.addColorStop(0,dim?'#05010d':'#6fb6ff');gr.addColorStop(1,dim?'#2a0f45':'#bfe3ff');g.fillStyle=gr;g.fillRect(0,0,sw,sh);
- if(dim){g.fillStyle='#fff';for(let i=0;i<80;i++){const sx2=((i*977-cam.x*.2)%sw+sw)%sw,sy2=((i*571-cam.y*.2)%sh+sh)%sh;g.globalAlpha=.3+(i%5)/7;g.fillRect(sx2,sy2,2,2)}g.globalAlpha=1}
+ const gr=g.createLinearGradient(0,0,0,sh);gr.addColorStop(0,dim==3?'#1c0402':dim?'#05010d':'#6fb6ff');gr.addColorStop(1,dim==3?'#8a2a06':dim?'#2a0f45':'#bfe3ff');g.fillStyle=gr;g.fillRect(0,0,sw,sh);
+ if(dim){g.fillStyle=dim==3?'#ff9a3c':'#fff';for(let i=0;i<80;i++){const sx2=((i*977-cam.x*.2)%sw+sw)%sw,sy2=((i*571-cam.y*.2-(dim==3?time*.7:0))%sh+sh)%sh;g.globalAlpha=.3+(i%5)/7;g.fillRect(sx2,sy2,2,2)}g.globalAlpha=1}
  g.save();g.translate(-Math.round(cam.x)+sx,-Math.round(cam.y));
  const x0=Math.floor(cam.x/T)-1,y0=Math.floor(cam.y/T)-1;
  for(let y=y0;y<y0+sh/T+3;y++)for(let x=x0;x<x0+sw/T+3;x++){const b=get(x,y);if(b&&y<H)drawBlock(b,x*T,y*T)}
- if(mineAt){const b=get(mineAt.x,mineAt.y),need=b>=7?40:b==3?30:b==6?6:15;g.fillStyle=`rgba(0,0,0,${mineT/need*.6})`;g.fillRect(mineAt.x*T,mineAt.y*T,T,T)}
+ if(mineAt){const b=get(mineAt.x,mineAt.y),need=mineNeed(b);g.fillStyle=`rgba(0,0,0,${mineT/need*.6})`;g.fillRect(mineAt.x*T,mineAt.y*T,T,T)}
  for(const m of mobs)drawMob(m,m.x,m.y);
  if(!(P.inv%8>4)){const x=P.x,y=P.y;g.fillStyle='#c99a6e';g.fillRect(x+2,y,16,16);g.fillStyle='#4a2f1b';g.fillRect(x+2,y,16,5);
   g.fillStyle='#2bb5c9';g.fillRect(x,y+16,20,22);g.fillStyle='#3b3fa8';g.fillRect(x+2,y+38,16,18);g.fillStyle='#fff';g.fillRect(P.vx<0?x+4:x+12,y+7,4,3)}
- if(multiplayer){for(const id in remotePlayers){const rp=remotePlayers[id];if(!rp)continue;const rx=rp.x,ry=rp.y;g.fillStyle='#e7b98b';g.fillRect(rx+2,ry,16,16);g.fillStyle='#69452b';g.fillRect(rx+2,ry,16,5);g.fillStyle='#e0a52e';g.fillRect(rx,ry+16,20,22);g.fillStyle='#2852a5';g.fillRect(rx+2,ry+38,16,18);g.fillStyle='#fff';g.font='12px sans-serif';g.textAlign='center';g.fillText(rp.name||'Player',rx+10,ry-8);g.textAlign='left';}}
+ if(multiplayer){for(const id in remotePlayers){const rp=remotePlayers[id];if(!rp||(rp.d||0)!==dim)continue;const rx=rp.x,ry=rp.y;g.fillStyle='#e7b98b';g.fillRect(rx+2,ry,16,16);g.fillStyle='#69452b';g.fillRect(rx+2,ry,16,5);g.fillStyle='#e0a52e';g.fillRect(rx,ry+16,20,22);g.fillStyle='#2852a5';g.fillRect(rx+2,ry+38,16,18);g.fillStyle='#fff';g.font='12px sans-serif';g.textAlign='center';g.fillText(rp.name||'Player',rx+10,ry-8);g.textAlign='left';}}
  for(const p of parts){g.fillStyle=p.c;g.fillRect(p.x,p.y,5,5)}
- for(const s of shots){if(s.kind=='fire'){g.fillStyle='#ff6020';g.beginPath();g.arc(s.x,s.y,8,0,7);g.fill();g.fillStyle='#ffe060';g.beginPath();g.arc(s.x,s.y,4,0,7);g.fill()}
-  else{g.save();g.translate(s.x,s.y);g.rotate(Math.atan2(s.vy,s.vx));g.fillStyle='#5a6a40';g.fillRect(-10,-4,16,8);g.fillStyle='#d33';g.fillRect(6,-4,6,8);g.restore()}}
+ for(const s of shots){
+  {g.save();g.translate(s.x,s.y);g.rotate(Math.atan2(s.vy,s.vx));g.fillStyle='#5a6a40';g.fillRect(-10,-4,16,8);g.fillStyle='#d33';g.fillRect(6,-4,6,8);g.restore()}}
  g.lineCap='round';for(const L of lasers){g.strokeStyle='#ff3b3b';g.lineWidth=6;g.beginPath();g.moveTo(L.x,L.y);g.lineTo(L.x-L.vx*1.5,L.y-L.vy*1.5);g.stroke();
   g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}
  const t=tile();if(near(t)){g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=2;g.strokeRect(t.x*T+1,t.y*T+1,T-2,T-2)}
@@ -400,6 +416,13 @@ function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake
  g.fillStyle=isNight()?'#eef':'#ffd84a';g.beginPath();g.arc(sw-40,40,16,0,7);g.fill()}
  if(msgT){g.fillStyle='#fff';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText(msg,sw/2,90);g.textAlign='left'}
  if(multiplayer&&roomCode){g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='right';g.fillText('ROOM CODE: '+roomCode,sw-18,25);g.textAlign='left'}
+ if(multiplayer){const now=performance.now(),lines=chatOpen?chatLog.slice(-10):chatLog.filter(c=>now-c.t<12000).slice(-6);
+  g.font='bold 14px sans-serif';
+  for(let i=0;i<lines.length;i++){const c=lines[i],y=sh-132-(lines.length-1-i)*22,s=c.sys?c.text:c.name+': '+c.text;
+   g.fillStyle='rgba(0,0,0,.5)';g.fillRect(12,y-16,Math.min(sw-24,g.measureText(s).width+12),21);
+   g.fillStyle=c.sys?'#ffd84a':'#fff';g.fillText(s,18,y,sw-44)}
+  if(chatOpen){const cw=Math.min(520,sw-24);g.fillStyle='rgba(0,0,0,.75)';g.fillRect(12,sh-124,cw,26);g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(12,sh-124,cw,26);
+   g.fillStyle='#fff';g.fillText('> '+chatText+(Math.floor(now/400)%2?'_':''),20,sh-105,cw-16)}}
  g.fillStyle='#fff';g.font='bold 14px sans-serif';g.fillText('Wool: '+inv.wool+'   Day '+(Math.floor(time/(DAY+NIGHT))+1),16,68);
  const bo=mobs.find(m=>m.boss);if(bo){const bw=Math.min(400,sw-40);g.fillStyle='#000a';g.fillRect(sw/2-bw/2,110,bw,16);g.fillStyle='#b040ff';g.fillRect(sw/2-bw/2+2,112,(bw-4)*bo.hp/bo.max,12);
   g.fillStyle='#fff';g.textAlign='center';g.fillText(bo.name,sw/2,104);g.textAlign='left'}
@@ -416,9 +439,9 @@ function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake
   else if(it=='baz'){g.globalAlpha=inv.baz?1:.4;g.fillStyle='#5a6a40';g.fillRect(x+6,by+14,36,12);g.fillStyle='#333';g.fillRect(x+38,by+12,6,16);g.fillRect(x+18,by+26,6,10);g.globalAlpha=1;
    if(inv.baz){g.fillStyle='#fff';g.font='bold 12px sans-serif';g.fillText(inv.ammo===Infinity?'∞':inv.ammo,x+30,by+42)}}
   else{const m=MOBS[it];g.fillStyle='#f3e6c8';g.beginPath();g.ellipse(x+24,by+23,13,17,0,0,7);g.fill();g.fillStyle=m.c;for(const[a,c]of[[-5,-6],[5,2],[-3,8]]){g.beginPath();g.arc(x+24+a,by+23+c,3,0,7);g.fill()}}}
- const it=bar[sel];g.fillStyle='#fff';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText(typeof it=='number'?B[it].n:it=='sword'?(inv.sword==2?'Diamond Sword (+4 damage)':inv.sword?'Iron Sword (+2) - click to upgrade (2 diamonds)':'Sword: click to craft (4 planks + 2 iron)'):it=='gun'?(inv.gun?'Lazer Gun - click to fire':'Lazer Gun: click to craft (1 diamond + 1 emerald + 2 stone)'):it=='baz'?(inv.baz?'Bazooka ('+(inv.ammo===Infinity?'∞':inv.ammo)+' rockets) - right click: 3 emeralds = 10 rockets':'Bazooka: click to craft (5 diamonds + 3 stone)'):it=='pball'?(inv.pball?'Portal Ball - click to '+(dim?'go home':'enter THE VOID'):'Portal Ball: click to craft (2 diamonds, 2 emeralds, 2 iron, 2 coal)'):it=='boss'?'Shadow King Egg':it=='kai'?'Kai Egg':it[0].toUpperCase()+it.slice(1)+' Egg',sw/2,by-10);g.textAlign='left';g.restore();
+ const it=bar[sel];g.fillStyle='#fff';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText(typeof it=='number'?B[it].n+(it==9?' (4x6 frame = Loot World)':it==14?' (4x6 frame = THE DOOM)':''):it=='sword'?(inv.sword==2?'Diamond Sword (+4 damage)':inv.sword?'Iron Sword (+2) - click to upgrade (2 diamonds)':'Sword: click to craft (4 planks + 2 iron)'):it=='gun'?(inv.gun?'Lazer Gun - click to fire':'Lazer Gun: click to craft (1 diamond + 1 emerald + 2 stone)'):it=='baz'?(inv.baz?'Bazooka ('+(inv.ammo===Infinity?'∞':inv.ammo)+' rockets) - right click: 3 emeralds = 10 rockets':'Bazooka: click to craft (5 diamonds + 3 stone)'):it=='pball'?(inv.pball?'Portal Ball - click to '+(dim?'go home':'enter THE VOID'):'Portal Ball: click to craft (2 diamonds, 2 emeralds, 2 iron, 2 coal)'):it=='boss'?'Shadow King Egg':it=='kai'?'Kai Egg':it[0].toUpperCase()+it.slice(1)+' Egg',sw/2,by-10);g.textAlign='left';g.restore();
  for(let i=0;i<10;i++){g.fillStyle=i<P.hp?'#e22':'#433';g.fillRect(16+i*20,16,16,14)}
- g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Left click: mine/hit · Right click: place · 1-0 / wheel: pick',16,48);g.fillText('V: save · L: load · Esc: save & quit',16,86)}
+ g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Left click: mine/hit · Right click: place · 1-0 / wheel: pick',16,48);g.fillText('V: save · L: load · Esc: save & quit',16,86);if(multiplayer)g.fillText('Enter or T: chat',16,104)}
 function drawSword(cx,cy){g.save();g.translate(cx,cy);g.rotate(-Math.PI/4);g.fillStyle=inv.sword==2?'#4ef0e6':'#dfe6ee';g.fillRect(-3,-16,6,22);g.fillStyle=inv.sword==2?'#c8fffb':'#fff';g.fillRect(-1,-16,2,20);
  g.fillStyle='#8a5a2b';g.fillRect(-8,6,16,4);g.fillRect(-2,10,4,8);g.restore()}function saveGame(){
  try{const data={version:1,mode,dim,worlds:worlds.map(a=>Array.from(a)),savedPos,savedMobs,mobs,
@@ -432,16 +455,19 @@ function loadGame(){
   worlds=d.worlds.map(a=>new Uint8Array(a));
   // Add Loot World when loading an older save made before it existed.
   if(!worlds[2])worlds[2]=genLoot();
+  if(!worlds[3])worlds[3]=genDoom();
   dim=Number.isInteger(d.dim)?d.dim:0;
-  if(dim<0||dim>2)dim=0;
+  if(dim<0||dim>3)dim=0;
   w=worlds[dim];
   Object.assign(P,d.player||{});Object.assign(inv,d.inventory||{});
   savedPos=d.savedPos||[null,null,null];
   savedMobs=d.savedMobs||[[],[],[]];
-  while(savedPos.length<3)savedPos.push(null);
-  while(savedMobs.length<3)savedMobs.push([]);
+  while(savedPos.length<4)savedPos.push(null);
+  while(savedMobs.length<4)savedMobs.push([]);
   mobs=d.mobs||savedMobs[dim]||[];
-  spawn=d.spawn||null;time=d.time||0;bar=d.bar||bar;sel=d.sel||0;mode=d.mode||'s';screen='game';hardcoreDead=!!d.hardcoreDead;
+  {const noFire=a=>(a||[]).filter(m=>!m.fire);savedMobs=savedMobs.map(noFire);mobs=noFire(mobs)}
+  spawn=d.spawn||null;time=d.time||0;bar=d.bar||bar;for(const n of[15,16])if(!bar.includes(n)){const i=bar.indexOf('sword');bar.splice(i<0?bar.length:i,0,n)}
+  bar=bar.filter(b=>b!=='fire');sel=d.sel||0;mode=d.mode||'s';screen='game';hardcoreDead=!!d.hardcoreDead;
   cam.x=P.x-sw/2;cam.y=P.y-sh/2;shots=[];lasers=[];say('LOADED WORLD!');snd(700,.15,'sine')}
  catch(e){say('Load failed: '+e.message)}
 }
@@ -472,6 +498,16 @@ function menu(){
   g.font='14px sans-serif';g.fillStyle='#c7d8e8';g.fillText('Create a room and share its code with your friends.',sw/2,sh/2+195);
   g.textAlign='left';return;
  }
+ if(screen=='hostmode'){
+  g.fillStyle='#142c48';g.fillRect(0,0,sw,sh);g.textAlign='center';
+  g.fillStyle='#fff';g.font='bold 38px sans-serif';g.fillText('PICK THE ROOM MODE',sw/2,sh/2-165);
+  g.font='17px sans-serif';g.fillStyle='#bde4ff';g.fillText('Everyone who joins plays this mode. Monsters are turned off!',sw/2,sh/2-135);
+  drawButton(sw/2-130,sh/2-120,260,60,'#4a8f2e','Survival (S)');
+  drawButton(sw/2-130,sh/2-45,260,60,'#2e6f9f','Creative (C)');
+  drawButton(sw/2-130,sh/2+30,260,60,'#268c78','Zen Mode (Z)');
+  drawButton(sw/2-130,sh/2+105,260,60,'#a34a4a','BACK');
+  g.textAlign='left';return;
+ }
  if(screen=='modes'){
   g.fillStyle='#0008';g.fillRect(0,0,sw,sh);g.textAlign='center';g.fillStyle='#fff';
   g.font='bold 40px sans-serif';g.fillText('Choose Your Mode',sw/2,sh/2-150);
@@ -493,9 +529,20 @@ if(bq){
  });
 }
 
+const bc=document.getElementById('bc');
+if(bc){
+ bc.addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();
+  if(!mode)return;
+  if(!multiplayer){say('Chat only works in online rooms');return}
+  const t=prompt('Chat message:','');
+  if(t&&t.trim()&&socket&&socket.connected)socket.emit('chat',{text:t.trim().slice(0,80)});
+ });
+}
+
 function loop(){
  if(mode){update();draw();}
- else{menu();}
+ else{menu();if(msgT){msgT--;g.fillStyle='#ffd84a';g.font='bold 18px sans-serif';g.textAlign='center';g.fillText(msg,sw/2,sh-40);g.textAlign='left'}}
  requestAnimationFrame(loop);
 }
 loop();

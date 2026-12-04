@@ -14,6 +14,9 @@ const PORT = process.env.PORT || 3000;
 const WORLD_WIDTH = 240;
 const WORLD_HEIGHT = 90;
 const WORLD_SIZE = WORLD_WIDTH * WORLD_HEIGHT;
+const MAX_BLOCK = 17; // 0 = air ... 15 Doom Rock, 16 Ember Block, 17 Lava
+const MODES = ['s', 'c', 'z']; // rooms are peaceful: Survival, Creative or Zen (no Hardcore online)
+const MAX_DIMENSION = 3; // 0 Overworld, 1 Void, 2 Loot World, 3 The Doom
 const rooms = new Map();
 
 // Serve index.html, game.js, and the other game files from this folder.
@@ -35,17 +38,11 @@ function cleanName(value) {
 
 function validWorld(world) {
   return Array.isArray(world) && world.length === WORLD_SIZE &&
-    world.every(value => Number.isInteger(value) && value >= 0 && value <= 14);
+    world.every(value => Number.isInteger(value) && value >= 0 && value <= MAX_BLOCK);
 }
 
 function publicPlayer(player) {
-  return {
-    id: player.id,
-    name: player.name,
-    x: player.x,
-    y: player.y,
-    hp: player.hp
-  };
+  return { id: player.id, name: player.name, x: player.x, y: player.y, d: player.d || 0 };
 }
 
 io.on('connection', socket => {
@@ -60,12 +57,11 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16,
-      y: 0,
-      hp: 10,
-      lastHitAt: 0
+      y: 0
     };
     const room = {
       code,
+      mode: MODES.includes(data.mode) ? data.mode : 's',
       world: data.world.slice(),
       players: new Map([[socket.id, player]])
     };
@@ -92,9 +88,7 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16 + (room.players.size * 28),
-      y: 0,
-      hp: 10,
-      lastHitAt: 0
+      y: 0
     };
     const existingPlayers = {};
     for (const [id, other] of room.players) existingPlayers[id] = publicPlayer(other);
@@ -104,6 +98,7 @@ io.on('connection', socket => {
     socket.data.roomCode = code;
     socket.emit('roomJoined', {
       code,
+      mode: room.mode,
       world: room.world,
       players: existingPlayers
     });
@@ -122,53 +117,9 @@ io.on('connection', socket => {
 
     player.x = Math.max(0, Math.min(WORLD_WIDTH * 32 - 20, x));
     player.y = Math.max(0, Math.min(WORLD_HEIGHT * 32 - 56, y));
+    const dim = Number(data.d);
+    player.d = Number.isInteger(dim) && dim >= 0 && dim <= MAX_DIMENSION ? dim : 0;
     socket.to(code).emit('playerMoved', publicPlayer(player));
-  });
-
-  // PLAYER VS PLAYER COMBAT
-  socket.on('playerHit', data => {
-    const code = socket.data.roomCode;
-    const room = code && rooms.get(code);
-    if (!room || !data) return;
-
-    const attacker = room.players.get(socket.id);
-    const target = room.players.get(String(data.targetId));
-    if (!attacker || !target || attacker.id === target.id) return;
-
-    const dx = (attacker.x + 10) - (target.x + 10);
-    const dy = (attacker.y + 28) - (target.y + 28);
-    if (Math.hypot(dx, dy) > 32 * 5) return;
-
-    const now = Date.now();
-    if (now - target.lastHitAt < 600) return;
-    target.lastHitAt = now;
-
-    const damage = Math.max(1, Math.min(5, Math.floor(Number(data.damage) || 1)));
-    target.hp = Math.max(0, target.hp - damage);
-
-    io.to(code).emit('playerDamaged', {
-      id: target.id,
-      hp: target.hp,
-      damage,
-      attackerId: attacker.id,
-      attackerName: attacker.name,
-      knockback: dx >= 0 ? 1 : -1
-    });
-  });
-
-  // PLAYER RESPAWN
-  socket.on('playerRespawn', data => {
-    const code = socket.data.roomCode;
-    const room = code && rooms.get(code);
-    const player = room && room.players.get(socket.id);
-    if (!player) return;
-
-    player.hp = 10;
-    if (data && Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y))) {
-      player.x = Math.max(0, Math.min(WORLD_WIDTH * 32 - 20, Number(data.x)));
-      player.y = Math.max(0, Math.min(WORLD_HEIGHT * 32 - 56, Number(data.y)));
-    }
-    io.to(code).emit('playerMoved', publicPlayer(player));
   });
 
   socket.on('blockChange', data => {
@@ -180,10 +131,27 @@ io.on('connection', socket => {
     const y = Number(data.y);
     const value = Number(data.v);
     if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(value)) return;
-    if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT || value < 0 || value > 14) return;
+    if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT || value < 0 || value > MAX_BLOCK) return;
 
     room.world[y * WORLD_WIDTH + x] = value;
     socket.to(code).emit('blockChanged', { x, y, v: value });
+  });
+
+  socket.on('chat', data => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    const player = room && room.players.get(socket.id);
+    if (!player || !data) return;
+
+    const text = String(data.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+    if (!text) return;
+
+    // Slow down spamming: one message every 0.4 seconds per player.
+    const now = Date.now();
+    if (now - (player.lastChat || 0) < 400) return;
+    player.lastChat = now;
+
+    io.to(code).emit('chat', { id: socket.id, name: player.name, text });
   });
 
   socket.on('disconnect', () => {

@@ -3,6 +3,16 @@ if(!cv) throw new Error("BlockBuilder could not start: the HTML needs a <canvas 
 const g=cv.getContext('2d');
 if(!g) throw new Error("BlockBuilder could not start: this browser does not support a 2D canvas.");
 const T=32,W=240,H=90;
+// CREDITS: these roll after you beat Psycho Fang. Lines starting with '# ' are big titles and
+// lines starting with '## ' are headings. Change 'YOUR NAME HERE' and add anything you like!
+const CREDITS=[
+ '# BLOCKBUILDER','','THE END','',
+ '## Created by','ASHER HOWARD','',
+ '## Bosses of BlockBuilder','Kai the Storm Fighter','The Shadow King','The Voider','PSYCHO FANG','',
+ '## Worlds','The Overworld','The Void','Loot World','The Doom','',
+ '## Special thanks','MY FAMILY AND FRIENDS!','',
+ 'Thanks for playing!'
+];
 let sw,sh;function rs(){sw=cv.width=innerWidth;sh=cv.height=innerHeight}rs();addEventListener('resize',rs);
 // blocks: 0 air
 const B=[null,
@@ -15,6 +25,7 @@ B[15]={n:'Doom Rock',c:'#5a1a14',d:'#3a0f0b'};B[16]={n:'Ember Block',c:'#5a1a14'
 const MOBS={chicken:{c:'#fff',w:16,h:16,hp:2},pig:{c:'#f4a3b4',w:26,h:18,hp:3},cow:{c:'#5a3b26',s:'#fff',w:30,h:22,hp:4},sheep:{c:'#eee',w:28,h:20,hp:3,wool:1},
  zombie:{c:'#3f9e5a',s:'#3a5bb0',w:18,h:56,hp:5,bad:1},blaster:{c:'#e0662e',w:18,h:46,hp:4,bad:1,boom:1},slime:{c:'#6fdc5a',w:24,h:24,hp:3,bad:1,slime:1},boss:{c:'#2a1840',w:64,h:96,hp:40,max:40,bad:1,boss:1,name:'Shadow King'},voider:{c:'#7100a8',w:60,h:90,hp:60,max:60,bad:1,boss:1,voider:1,name:'The Voider'}};
 MOBS.kai={c:'#1f8a8a',w:22,h:56,hp:15,max:15,bad:1,boss:1,kai:1,name:'Kai the Storm Fighter'};
+MOBS.fang={c:'#c4161c',w:56,h:84,hp:70,max:70,bad:1,boss:1,fang:1,name:'Psycho Fang'};
 let shots=[];
 function kaiAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y-m.y;if(!m.ch&&!m.beam)m.dir=Math.sign(dx)||1;
  if(m.beam){m.beam--;m.vx=0;const bx=m.dir>0?m.x+m.w:m.x-T*12,by=m.y+16;
@@ -24,6 +35,78 @@ function kaiAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y-m.y;if(!m.ch&&!m.beam)m.
   if(m.on&&Math.random()<.01)m.vy=-10}
  if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(1,-m.dir);
  m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on)m.vy=-10}
+// ---- PSYCHO FANG: blind, red, all teeth. It hunts you by sound, winds up, then LUNGES. ----
+function fangAI(m){
+ const dx=P.x+P.w/2-(m.x+m.w/2);
+ if(m.dying){ // falling apart before the big explosion
+  m.vx=0;m.dying++;m.hurt=0;
+  if(m.dying%5==0){burst(m.x+Math.random()*m.w,m.y+Math.random()*m.h,Math.random()<.5?'#ff3020':'#ffb030',8);shake=8;snd(80+Math.random()*80,.15,'sawtooth',.12)}
+  if(m.dying>=110){
+   const cx=m.x+m.w/2,cy=m.y+m.h/2;
+   for(let i=0;i<8;i++)burst(cx+(Math.random()-.5)*70,cy+(Math.random()-.5)*90,i%2?'#ff3020':'#ffb030',30);
+   burst(cx,cy,'#fff',60);shake=45;snd(45,1.2,'sawtooth',.3);snd(130,.8,'square',.2);
+   m.dead=1;fangDefeated=true;ending={t:0};return;
+  }
+ }else{
+  if(!(m.lunge>0))m.dir=Math.sign(dx)||1;
+  const mad=m.hp<m.max/2;
+  if(mad&&!m.mad){m.mad=1;say('PSYCHO FANG IS ENRAGED!');shake=18;snd(70,.6,'sawtooth',.2)}
+  if(m.warn>0){m.warn--;m.vx=0;if(!m.warn){m.lunge=16;m.vy=-5;snd(70,.3,'sawtooth',.2)}} // wind-up, then lunge
+  else if(m.lunge>0){m.lunge--;m.vx=m.dir*(mad?9:7)}
+  else{
+   m.vx=Math.abs(dx)>T*.8?m.dir*(mad?2.6:1.9):0;
+   if(m.t<0&&Math.abs(dx)<T*10){m.t=(mad?80:120)+Math.random()*50;m.warn=22;snd(520,.25,'sawtooth',.08)}
+  }
+  if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(m.lunge>0?3:2,-m.dir);
+ }
+ m.vy=Math.min(m.vy+.5,15);
+ const lav=get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-4)/T))==17;
+ if(lav)m.vy=-4; // wades through lava
+ m.bump=0;collide(m);
+ if(m.bump&&(m.on||lav)&&!m.dying){m.vy=-10;
+  // Psycho Fang SMASHES through rock that blocks its way (never gets stuck behind spires or walls)
+  const cx=Math.floor((m.dir>0?m.x+m.w+4:m.x-4)/T);
+  for(let y=Math.floor(m.y/T);y<=Math.floor((m.y+m.h-1)/T);y++){const b=get(cx,y);if(b&&b!=11&&b!=17){set(cx,y,0);burst(cx*T+16,y*T+16,B[b].c,6)}}
+  snd(90,.12,'square',.1)}}
+// a spot on flat ground with head room, so Fang doesn't spawn inside a wall
+function fangSpawnY(x){
+ const t=[0,1,2].map(i=>{let y=0;while(y<H&&!solid(x+i,y))y++;return y});
+ if(t.some(y=>y>=H)||Math.max(...t)-Math.min(...t)>1)return -1;
+ const top=Math.min(...t);
+ for(let i=0;i<3;i++)for(let j=1;j<=3;j++)if(get(x+i,top-j)!==0)return -1;
+ return top}
+// tries a bunch of spots 10-23 tiles away (either side) until it finds a good one
+function trySpawnFang(){
+ for(let i=0;i<14;i++){
+  const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(10+(Math.random()*14|0));
+  if(x<3||x>W-7)continue;
+  const y=fangSpawnY(x);
+  if(y>0){addMob('fang',x*T,y*T);return true}}
+ return false}
+// ---- the ending: screen dims, then the credits roll ----
+function updateEnding(){
+ const e=ending;e.t++;mobs=[];
+ for(const c in k)k[c]=0;mDown=-1;
+ P.vx=0;P.vy=Math.min(P.vy+.5,15);collide(P);
+ for(const q of parts){q.x+=q.vx;q.y+=q.vy;q.vy+=.3;q.l--}
+ parts=parts.filter(q=>q.l>0);
+ if(msgT)msgT--;
+ cam.x+=(P.x-sw/2-cam.x)*.12;cam.y+=(P.y-sh/2-cam.y)*.12;
+ if(e.t==2)saveGame(); // your world is saved the moment you win
+ if((e.t-420)*1.2>sh+60+CREDITS.length*44+60)finishEnding()}
+function finishEnding(){ending=null;mobs=[];mode=null;screen='home';hardcoreDead=false}
+function drawEnding(){
+ const e=ending;
+ g.fillStyle='rgba(0,0,0,'+Math.min(1,e.t/360)+')';g.fillRect(0,0,sw,sh); // slow fade to black
+ if(e.t>420){
+  const ct=(e.t-420)*1.2;g.textAlign='center';
+  for(let i=0;i<CREDITS.length;i++){
+   const c=CREDITS[i],y=sh+60+i*44-ct;if(y<-40||y>sh+40)continue;
+   const big=c.startsWith('# '),head=c.startsWith('## ');
+   g.fillStyle=big?'#ff4040':head?'#ffd84a':'#fff';
+   g.font=(big?'bold 52px':head?'bold 24px':'22px')+' sans-serif';
+   g.fillText(big?c.slice(2):head?c.slice(3):c,sw/2,y)}
+  g.font='14px sans-serif';g.fillStyle='#888';g.fillText('Press Esc to skip',sw/2,sh-20);g.textAlign='left'}}
 function rocket(){if(gunCD>0)return;gunCD=30;if(inv.ammo!==Infinity)inv.ammo--;const px=P.x+P.w/2,py=P.y+20,a=Math.atan2(my+cam.y-py,mx+cam.x-px);
  shots.push({x:px,y:py,vx:Math.cos(a)*12,vy:Math.sin(a)*12,l:90,kind:'rocket'});snd(120,.3,'sawtooth',.12);shake=4}
 function craftAmmo(){if(inv[10]>=3){inv[10]-=3;inv.ammo+=10;say('U MADE 10 ROCKETS!');snd(700,.2,'sine')}else say('10 rockets need 3 emeralds')}
@@ -47,9 +130,9 @@ function bossAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
   m.vx=m.dir*1.3;if(m.t<0&&Math.abs(dx)<T*14){m.t=120+Math.random()*60;m.vy=-13;m.vx=Math.max(-6,Math.min(6,dx/40));m.air=1}}
  if(Math.abs(dx)<m.w/2+P.w/2+2&&P.y+P.h>m.y&&P.y<m.y+m.h)hurt(2,-m.dir);
  m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on){m.vy=-10;m.air=1}}
-const EGGS=['chicken','pig','cow','sheep','zombie','blaster','slime','kai','boss','voider'];
-let bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'],lasers=[],gunCD=0,mode=null,lastSp=0,hardcoreDead=false;
-function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=16;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(multiplayer?EGGS.filter(e=>!MOBS[e].bad):EGGS);for(let i=1;i<=16;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':multiplayer?'Peaceful Survival: no monsters, just friends!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
+const EGGS=['chicken','pig','cow','sheep','zombie','blaster','slime','kai','boss','voider','fang'];
+let bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'],lasers=[],gunCD=0,mode=null,lastSp=0,hardcoreDead=false,ending=null,fangDefeated=false,doomTimer=0;
+function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;ending=null;fangDefeated=false;doomTimer=0;portalLock=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=16;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(multiplayer?EGGS.filter(e=>!MOBS[e].bad):EGGS);for(let i=1;i<=16;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':multiplayer?'Peaceful Survival: no monsters, just friends!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
 function tapSpace(){if(mode!='c')return;const n=performance.now();if(n-lastSp<300){P.fly=!P.fly;P.vy=0;say(P.fly?'Flying':'Landed')}lastSp=n}
 const inv={wool:0,ammo:0};for(let i=1;i<=16;i++)inv[i]=i<7?20:0;
 let welcomeTimer=0;
@@ -107,10 +190,14 @@ function genDoom(){
  const h=[],lv=[];
  for(let x=0;x<W;x++){h[x]=Math.round(40+Math.sin(x*.07)*4+Math.sin(x*.19)*2+Math.sin(x*.031)*5);lv[x]=0}
  for(let x=W/2-8;x<=W/2+8;x++)h[x]=40; // flat, lava-free landing zone in the middle
- for(let i=0;i<9;i++){ // lava lakes
+
+ for(let i=0;i<16;i++){ // lava lakes (never touching each other, so every shore stays climbable)
   const wd=6+(Math.random()*9|0),a=8+(Math.random()*(W-wd-17)|0),b=a+wd;
   if(b>W/2-14&&a<W/2+14)continue;
+  let busy=false;for(let x=a-16;x<=b+16;x++)if(lv[x])busy=true;
+  if(busy)continue;
   const L=Math.max(h[a-1],h[b+1]);
+  for(let d=1;d<=14;d++)for(const x of[a-d,b+d])if(x>=0&&x<W&&Math.abs(x-W/2)>9)h[x]=Math.max(h[x],L-1-d); // gentle shore: walls max 2 high
   for(let x=a;x<=b;x++){h[x]=L+3+(Math.random()*3|0);lv[x]=L}
  }
  for(let x=0;x<W;x++){
@@ -120,7 +207,7 @@ function genDoom(){
  }
  for(let i=0;i<14;i++){ // tall rock spires with a glowing ember on top
   const x=6+(Math.random()*(W-12)|0);
-  if(Math.abs(x-W/2)<12||lv[x])continue;
+  if(Math.abs(x-W/2)<12||lv[x-3]||lv[x-2]||lv[x-1]||lv[x]||lv[x+1]||lv[x+2]||lv[x+3])continue; // keep lake shores clear
   const ht=5+(Math.random()*9|0);
   for(let j=1;j<=ht;j++)put(x,h[x]-j,15);
   put(x,h[x]-ht-1,16);
@@ -128,15 +215,15 @@ function genDoom(){
  return v}
 let worlds=[w,genVoid(),genLoot(),genDoom()],savedPos=[null,null,null,null],savedMobs=[[],[],[],[]];
 function travelTo(target){
- savedPos[dim]={x:P.x,y:P.y};savedMobs[dim]=mobs;
+ savedPos[dim]=P.y>H*T-P.h?null:{x:P.x,y:P.y};savedMobs[dim]=mobs; // fell out of the world? forget that spot
  dim=target;w=worlds[dim];mobs=savedMobs[dim];shots=[];lasers=[];
- const s=savedPos[dim];
+ const s=savedPos[dim]&&savedPos[dim].y<H*T-P.h?savedPos[dim]:null;
  if(s){P.x=s.x;P.y=s.y}
  else if(dim==0){P.x=W/2*T;P.y=(hgt[W/2]-3)*T}
  else if(dim==1){P.x=W/2*T;P.y=40*T-P.h}
  else if(dim==3){P.x=W/2*T;let y=0;while(y<H&&!solid(W/2,y))y++;P.y=y*T-P.h}
  else{P.x=W/2*T;let y=0;while(y<H&&!get(W/2,y))y++;P.y=y*T-P.h}
- P.vy=0;P.vx=0;cam.x=P.x-sw/2;cam.y=P.y-sh/2;diamondPortalCD=60;
+ P.vy=0;P.vx=0;cam.x=P.x-sw/2;cam.y=P.y-sh/2;diamondPortalCD=60;portalLock=true;
  burst(P.x+10,P.y+28,dim==2?'#4ef0e6':dim==3?'#ff6a1a':'#c77dff',40);shake=12;
  snd(200,.5,'sine',.15);snd(600,.5,'sine',.1);
  say(dim==1?'Welcome to THE VOID':dim==2?'Welcome to LOOT WORLD':dim==3?'Welcome to THE DOOM':'Back to the Overworld');
@@ -144,7 +231,7 @@ function travelTo(target){
 function travel(){travelTo(dim==0?1:0)}
 const solid=(x,y)=>{const b=get(x,y);return b>0&&b!=12&&b!=17};
 const P={x:W/2*T,y:(hgt[W/2]-3)*T,vx:0,vy:0,w:20,h:56,hp:10,on:0,inv:0};
-let mobs=[],parts=[],shake=0,cam={x:0,y:0},diamondPortalCD=0;
+let mobs=[],parts=[],shake=0,cam={x:0,y:0},diamondPortalCD=0,portalLock=false;
 
 // A portal is a 4-block-wide by 6-block-tall rectangle.
 // Its complete outside border must be diamond blocks (block ID 9) for LOOT WORLD,
@@ -252,6 +339,7 @@ cv.addEventListener('pointerdown',e=>{au();mx=e.clientX;my=e.clientY;
   }
   return;
  }
+ if(ending)return;
  const S=hs(),lx=sw/2+(mx-sw/2)/S,ly=sh+(my-sh)/S;
  if(ly>sh-70&&Math.abs(lx-sw/2)<bar.length*24){sel=Math.floor((lx-(sw/2-bar.length*24))/48);return}
  if(bar[sel]=='gun'&&inv.gun){shoot();return}
@@ -305,7 +393,7 @@ function shoot(){if(gunCD>0)return;gunCD=12;const px=P.x+P.w/2,py=P.y+20,a=Math.
  lasers.push({x:px,y:py,vx:Math.cos(a)*16,vy:Math.sin(a)*16,l:50});snd(1400,.12,'sawtooth',.06)}
 function damage(m,d){m.hp-=d;m.vx=Math.sign(m.x-P.x)*6;m.vy=-5;m.hurt=10;snd(150,.1);if(m.hp<=0)kill(m)}
 function hitMob(){const wx=mx+cam.x,wy=my+cam.y;for(const m of mobs)if(wx>m.x&&wx<m.x+m.w&&wy>m.y&&wy<m.y+m.h&&Math.hypot(m.x-P.x,m.y-P.y)<T*5){damage(m,[1,3,5][bar[sel]=='sword'?inv.sword||0:0]);return 1}return 0}
-function kill(m){if(m.dead)return;{burst(m.x+m.w/2,m.y+m.h/2,m.c,20);m.dead=1;if(m.wool){inv.wool++;say('U GOT +1 WOOL!')}
+function kill(m){if(m.dead||m.dying)return;if(m.fang){m.dying=1;m.hp=0;say('PSYCHO FANG IS FALLING APART!');snd(70,.5,'sawtooth',.2);return}{burst(m.x+m.w/2,m.y+m.h/2,m.c,20);m.dead=1;if(m.wool){inv.wool++;say('U GOT +1 WOOL!')}
  if(m.voider){inv[9]+=8;inv[10]+=8;inv.pball=1;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c77dff',60);say('U DEFEATED THE VOIDER! +8 diamonds, +8 emeralds, Portal Ball!');snd(880,.6,'sine',.15)}
  else if(m.kai){inv[8]+=3;inv[9]+=1;shake=20;burst(m.x+m.w/2,m.y+m.h/2,'#7fe8ff',40);say('U DEFEATED KAI! +3 iron, +1 diamond');snd(880,.5,'sine',.15)}
  else if(m.boss){inv[9]+=5;inv[10]+=5;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c080ff',60);say('U DEFEATED THE SHADOW KING! +5 diamonds, +5 emeralds');snd(880,.6,'sine',.15)}
@@ -313,13 +401,15 @@ function kill(m){if(m.dead)return;{burst(m.x+m.w/2,m.y+m.h/2,m.c,20);m.dead=1;if
 function mineNeed(b){return b>=15?20:b>=7?40:b==3?30:b==6?6:15}
 let hitCD=0;
 function update(){
+ if(ending){updateEnding();return}
  const sp=4;P.vx=(k.ArrowRight||k.KeyD?sp:0)-(k.ArrowLeft||k.KeyA?sp:0);
  const up=k.Space||k.ArrowUp||k.KeyW,dn=k.KeyS||k.ArrowDown||k.ShiftLeft;
  const lavaAt=yy=>get(Math.floor((P.x+P.w/2)/T),Math.floor(yy/T))==17,inLava=lavaAt(P.y+P.h-4)||lavaAt(P.y+P.h/2);
  if(P.fly){P.vx*=1.5;P.vy=(up?-6:0)+(dn?6:0);collide(P);if(P.on&&dn)P.fly=0}
- else if(inLava){P.vy=Math.min(P.vy+.25,2.5);if(up)P.vy=-4.5;collide(P);hurt(1,0)}
+ else if(inLava){P.vy=Math.min(P.vy+.25,2.5);if(up)P.vy=P.bump?-10:-4.5;P.bump=0;collide(P);hurt(1,0)}
  else{if(up&&P.on)P.vy=-9.5;P.vy=Math.min(P.vy+.5,15);collide(P)}
  if(diamondPortalCD>0)diamondPortalCD--;
+ else if(mode&&portalLock){if(!standingInPortal(9)&&!standingInPortal(14))portalLock=false}
  else if(mode&&standingInPortal(9)){
   diamondPortalCD=60;
   travelTo(dim==2?0:2);
@@ -338,7 +428,7 @@ function update(){
   if(solid(Math.floor(L.x/T),Math.floor(L.y/T))){L.l=0;burst(L.x,L.y,'#ff3b3b',6);break}
   for(const m of mobs)if(!m.dead&&L.x>m.x&&L.x<m.x+m.w&&L.y>m.y&&L.y<m.y+m.h){damage(m,3);L.l=0;burst(L.x,L.y,'#ff3b3b',8);break}}L.l--}
  lasers=lasers.filter(L=>L.l>0);updShots();
- if(mode!='z')for(const m of mobs){m.t--;if(m.hurt)m.hurt--;if(!m.boss&&get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-2)/T))==17){m.dead=1;burst(m.x+m.w/2,m.y+m.h/2,'#ff6a1a',14);continue}if(m.kai){kaiAI(m);continue}if(m.voider){voiderAI(m);continue}if(m.boss){bossAI(m);continue}
+ if(mode!='z')for(const m of mobs){m.t--;if(m.hurt)m.hurt--;if(!m.boss&&get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-2)/T))==17){m.dead=1;burst(m.x+m.w/2,m.y+m.h/2,'#ff6a1a',14);continue}if(m.kai){kaiAI(m);continue}if(m.fang){fangAI(m);continue}if(m.voider){voiderAI(m);continue}if(m.boss){bossAI(m);continue}
   if(m.bad){const dx=P.x-m.x;if(Math.abs(dx)<T*10)m.dir=Math.sign(dx)||1;
    if(m.boom&&Math.hypot(dx,P.y-m.y)<T*1.8){if(++m.fuse>60){explode(m);continue}}else m.fuse=Math.max(0,m.fuse-1);
    if(m.slime&&m.on&&m.t<0){m.t=50;m.vy=-8}
@@ -355,13 +445,15 @@ function update(){
   if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;const r=Math.random();addMob(r<.45?'zombie':r<.75?'slime':'blaster',x*T,y*T)}}
  if(mode!='z'&&!multiplayer&&dim==3&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;if(y<H&&get(x,y-1)!=17){const r=Math.random();addMob(r<.45?'zombie':r<.8?'blaster':'slime',x*T,y*T)}}}
+ if(mode!='z'&&!multiplayer&&dim==3&&!fangDefeated&&!mobs.some(m=>m.fang)&&++doomTimer>=900&&trySpawnFang()){
+  doomTimer=0;say('PSYCHO FANG HAS SMELLED YOU!');shake=20;snd(55,1,'sawtooth',.25)}
  if(mode!='z'&&!dim&&!isNight()&&Math.random()<.005&&mobs.filter(m=>!m.bad).length<10){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(10+Math.random()*12|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!get(x,y))y++;if(get(x,y)==2)addMob(['chicken','pig','cow','sheep'][Math.random()*4|0],x*T,y*T)}}
  if(msgT)msgT--;
  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.l--}parts=parts.filter(p=>p.l>0);
  cam.x+=(P.x-sw/2-cam.x)*.12;cam.y+=(P.y-sh/2-cam.y)*.12;
  if(multiplayer&&socket&&socket.connected&&performance.now()-lastNetSend>50){lastNetSend=performance.now();socket.emit('playerMove',{x:P.x,y:P.y,d:dim});}
- if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;say('You died!')}
+ if(P.hp<=0){if(mode=='h'){hardcoreDead=true;P.hp=0;say('U DIED! THIS WORLD IS GONE!');mode=null;screen='modes';return}P.hp=10;if(dim)travelTo(0);if(spawn){P.x=spawn.x;P.y=spawn.y}else{P.x=W/2*T;P.y=(hgt[W/2]-4)*T}P.vy=0;say('You died!')}
  if(!isNight()&&time%600==0&&P.hp<10)P.hp++}
 function hurt(d,dir){if(P.inv||mode=='c'||mode=='z')return;P.hp-=d;P.inv=40;P.vx=0;P.vy=-6;P.x+=dir*-0;shake=6;snd(120,.2,'sawtooth')}
 function explode(m){const cx=Math.floor((m.x+m.w/2)/T),cy=Math.floor((m.y+m.h/2)/T);
@@ -382,6 +474,20 @@ function drawMob(m,x,y){g.fillStyle=m.hurt?'#fff':m.c;
   g.fillStyle='#000';g.fillRect(m.dir<0?x+5:x+13,y+8,3,3);const hx=m.dir>0?x+m.w+4:x-4;
   if(m.ch){const r=4+(60-m.ch)/5;g.fillStyle='#7fe8ff';g.globalAlpha=.6+Math.random()*.4;g.beginPath();g.arc(hx,y+28,r,0,7);g.fill();g.globalAlpha=1}
   if(m.beam){const bx=m.dir>0?x+m.w:x-T*12;g.fillStyle='#7fe8ff';g.fillRect(bx,y+16,T*12,24);g.fillStyle='#fff';g.fillRect(bx,y+23,T*12,10)}return}
+ if(m.fang){
+  const fl=m.hurt||(m.dying&&m.dying%8<4),sk=fl?'#fff':m.mad?'#e0141c':'#c4161c',dk=fl?'#ffd0d0':m.mad?'#a00c12':'#8f0c11',jaw=(m.warn>0||m.lunge>0)?9:0;
+  g.fillStyle=dk;g.fillRect(x+6,y+34,m.w-12,36); // body
+  g.fillRect(x+9,y+68,14,16);g.fillRect(x+m.w-23,y+68,14,16); // legs
+  g.fillRect(x-10,y+36,12,32);g.fillRect(x+m.w-2,y+36,12,32); // arms
+  g.fillStyle='#fff';for(const ax of[-10,m.w-2])for(let i=0;i<3;i++)g.fillRect(x+ax+i*4,y+66,3,8); // claws
+  g.fillStyle=sk;g.fillRect(x+2,y,m.w-4,34+jaw); // big head... and no eyes!
+  g.fillStyle=dk;g.fillRect(x+10,y+4,m.w-20,2);g.fillRect(x+16,y+8,m.w-32,1); // wrinkled brow
+  g.fillStyle='#2a0004';g.fillRect(x+5,y+12,m.w-10,20+jaw); // mouth
+  g.fillStyle='#fff';const n=9,tw=(m.w-10)/n;
+  for(let i=0;i<n;i++){const tx=x+5+i*tw;
+   g.beginPath();g.moveTo(tx,y+12);g.lineTo(tx+tw,y+12);g.lineTo(tx+tw/2,y+22+(i%2)*4);g.fill(); // top fangs
+   g.beginPath();g.moveTo(tx,y+32+jaw);g.lineTo(tx+tw,y+32+jaw);g.lineTo(tx+tw/2,y+22+jaw-((i+1)%2)*4);g.fill()} // bottom fangs
+  return}
  if(m.boss){g.fillRect(x,y+20,m.w,m.h-20);g.fillRect(x+12,y,m.w-24,26);g.fillStyle='#ffcc33';for(let i=0;i<3;i++)g.fillRect(x+14+i*14,y-12+(i==1?-4:0),8,14);g.fillRect(x+12,y-2,m.w-24,4);
   g.fillStyle='#d040ff';g.fillRect(x+18,y+8,8,6);g.fillRect(x+m.w-26,y+8,8,6);g.fillStyle='#4a2a70';g.fillRect(x-8,y+28,10,40);g.fillRect(x+m.w-2,y+28,10,40);return}
  if(m.slime){g.globalAlpha=.8;g.fillRect(x,y,m.w,m.h);g.globalAlpha=1;g.fillStyle='#2d7a22';g.fillRect(x+m.w*.2,y+m.h*.3,m.w*.2,m.h*.2);g.fillRect(x+m.w*.6,y+m.h*.3,m.w*.2,m.h*.2);return}
@@ -424,7 +530,7 @@ function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake
   if(chatOpen){const cw=Math.min(520,sw-24);g.fillStyle='rgba(0,0,0,.75)';g.fillRect(12,sh-124,cw,26);g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(12,sh-124,cw,26);
    g.fillStyle='#fff';g.fillText('> '+chatText+(Math.floor(now/400)%2?'_':''),20,sh-105,cw-16)}}
  g.fillStyle='#fff';g.font='bold 14px sans-serif';g.fillText('Wool: '+inv.wool+'   Day '+(Math.floor(time/(DAY+NIGHT))+1),16,68);
- const bo=mobs.find(m=>m.boss);if(bo){const bw=Math.min(400,sw-40);g.fillStyle='#000a';g.fillRect(sw/2-bw/2,110,bw,16);g.fillStyle='#b040ff';g.fillRect(sw/2-bw/2+2,112,(bw-4)*bo.hp/bo.max,12);
+ const bo=mobs.find(m=>m.boss);if(bo){const bw=Math.min(400,sw-40);g.fillStyle='#000a';g.fillRect(sw/2-bw/2,110,bw,16);g.fillStyle=bo.fang?'#e0141c':'#b040ff';g.fillRect(sw/2-bw/2+2,112,(bw-4)*bo.hp/bo.max,12);
   g.fillStyle='#fff';g.textAlign='center';g.fillText(bo.name,sw/2,104);g.textAlign='left'}
  // hotbar
  const S=hs();g.save();g.translate(sw/2*(1-S),sh*(1-S));g.scale(S,S);
@@ -439,13 +545,13 @@ function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake
   else if(it=='baz'){g.globalAlpha=inv.baz?1:.4;g.fillStyle='#5a6a40';g.fillRect(x+6,by+14,36,12);g.fillStyle='#333';g.fillRect(x+38,by+12,6,16);g.fillRect(x+18,by+26,6,10);g.globalAlpha=1;
    if(inv.baz){g.fillStyle='#fff';g.font='bold 12px sans-serif';g.fillText(inv.ammo===Infinity?'∞':inv.ammo,x+30,by+42)}}
   else{const m=MOBS[it];g.fillStyle='#f3e6c8';g.beginPath();g.ellipse(x+24,by+23,13,17,0,0,7);g.fill();g.fillStyle=m.c;for(const[a,c]of[[-5,-6],[5,2],[-3,8]]){g.beginPath();g.arc(x+24+a,by+23+c,3,0,7);g.fill()}}}
- const it=bar[sel];g.fillStyle='#fff';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText(typeof it=='number'?B[it].n+(it==9?' (4x6 frame = Loot World)':it==14?' (4x6 frame = THE DOOM)':''):it=='sword'?(inv.sword==2?'Diamond Sword (+4 damage)':inv.sword?'Iron Sword (+2) - click to upgrade (2 diamonds)':'Sword: click to craft (4 planks + 2 iron)'):it=='gun'?(inv.gun?'Lazer Gun - click to fire':'Lazer Gun: click to craft (1 diamond + 1 emerald + 2 stone)'):it=='baz'?(inv.baz?'Bazooka ('+(inv.ammo===Infinity?'∞':inv.ammo)+' rockets) - right click: 3 emeralds = 10 rockets':'Bazooka: click to craft (5 diamonds + 3 stone)'):it=='pball'?(inv.pball?'Portal Ball - click to '+(dim?'go home':'enter THE VOID'):'Portal Ball: click to craft (2 diamonds, 2 emeralds, 2 iron, 2 coal)'):it=='boss'?'Shadow King Egg':it=='kai'?'Kai Egg':it[0].toUpperCase()+it.slice(1)+' Egg',sw/2,by-10);g.textAlign='left';g.restore();
+ const it=bar[sel];g.fillStyle='#fff';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText(typeof it=='number'?B[it].n+(it==9?' (4x6 frame = Loot World)':it==14?' (4x6 frame = THE DOOM)':''):it=='sword'?(inv.sword==2?'Diamond Sword (+4 damage)':inv.sword?'Iron Sword (+2) - click to upgrade (2 diamonds)':'Sword: click to craft (4 planks + 2 iron)'):it=='gun'?(inv.gun?'Lazer Gun - click to fire':'Lazer Gun: click to craft (1 diamond + 1 emerald + 2 stone)'):it=='baz'?(inv.baz?'Bazooka ('+(inv.ammo===Infinity?'∞':inv.ammo)+' rockets) - right click: 3 emeralds = 10 rockets':'Bazooka: click to craft (5 diamonds + 3 stone)'):it=='pball'?(inv.pball?'Portal Ball - click to '+(dim?'go home':'enter THE VOID'):'Portal Ball: click to craft (2 diamonds, 2 emeralds, 2 iron, 2 coal)'):it=='boss'?'Shadow King Egg':it=='kai'?'Kai Egg':it=='fang'?'Psycho Fang Egg':it[0].toUpperCase()+it.slice(1)+' Egg',sw/2,by-10);g.textAlign='left';g.restore();
  for(let i=0;i<10;i++){g.fillStyle=i<P.hp?'#e22':'#433';g.fillRect(16+i*20,16,16,14)}
- g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Left click: mine/hit · Right click: place · 1-0 / wheel: pick',16,48);g.fillText('V: save · L: load · Esc: save & quit',16,86);if(multiplayer)g.fillText('Enter or T: chat',16,104)}
+ g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Left click: mine/hit · Right click: place · 1-0 / wheel: pick',16,48);g.fillText('V: save · L: load · Esc: save & quit',16,86);if(multiplayer)g.fillText('Enter or T: chat',16,104);if(ending)drawEnding()}
 function drawSword(cx,cy){g.save();g.translate(cx,cy);g.rotate(-Math.PI/4);g.fillStyle=inv.sword==2?'#4ef0e6':'#dfe6ee';g.fillRect(-3,-16,6,22);g.fillStyle=inv.sword==2?'#c8fffb':'#fff';g.fillRect(-1,-16,2,20);
  g.fillStyle='#8a5a2b';g.fillRect(-8,6,16,4);g.fillRect(-2,10,4,8);g.restore()}function saveGame(){
  try{const data={version:1,mode,dim,worlds:worlds.map(a=>Array.from(a)),savedPos,savedMobs,mobs,
-  player:{x:P.x,y:P.y,hp:P.hp,fly:P.fly},inventory:inv,spawn,time,bar,sel,hardcoreDead};
+  player:{x:P.x,y:P.y,hp:P.hp,fly:P.fly},inventory:inv,spawn,time,bar,sel,hardcoreDead,fangDefeated};
   localStorage.setItem('BlockBuilder_save',JSON.stringify(data));say('World saved!');snd(700,.15,'sine')}
  catch(e){say('Save failed: '+e.message)}
 }
@@ -459,7 +565,10 @@ function loadGame(){
   dim=Number.isInteger(d.dim)?d.dim:0;
   if(dim<0||dim>3)dim=0;
   w=worlds[dim];
-  Object.assign(P,d.player||{});Object.assign(inv,d.inventory||{});
+  Object.assign(P,d.player||{});
+  for(const key of Object.keys(inv))inv[key]=0;Object.assign(inv,d.inventory||{});
+  for(const key of Object.keys(inv))if(typeof inv[key]!=='number'||inv[key]!==inv[key])inv[key]=0; // null/NaN from JSON
+  if(d.mode==='c'){for(let i=1;i<=16;i++)inv[i]=Infinity;inv.ammo=Infinity} // JSON can't store Infinity, so creative gets it back here
   savedPos=d.savedPos||[null,null,null];
   savedMobs=d.savedMobs||[[],[],[]];
   while(savedPos.length<4)savedPos.push(null);
@@ -467,7 +576,7 @@ function loadGame(){
   mobs=d.mobs||savedMobs[dim]||[];
   {const noFire=a=>(a||[]).filter(m=>!m.fire);savedMobs=savedMobs.map(noFire);mobs=noFire(mobs)}
   spawn=d.spawn||null;time=d.time||0;bar=d.bar||bar;for(const n of[15,16])if(!bar.includes(n)){const i=bar.indexOf('sword');bar.splice(i<0?bar.length:i,0,n)}
-  bar=bar.filter(b=>b!=='fire');sel=d.sel||0;mode=d.mode||'s';screen='game';hardcoreDead=!!d.hardcoreDead;
+  bar=bar.filter(b=>b!=='fire');if(d.mode==='c'&&!bar.includes('fang'))bar.push('fang');sel=d.sel||0;mode=d.mode||'s';screen='game';hardcoreDead=!!d.hardcoreDead;fangDefeated=!!d.fangDefeated;ending=null;doomTimer=0;portalLock=true;
   cam.x=P.x-sw/2;cam.y=P.y-sh/2;shots=[];lasers=[];say('LOADED WORLD!');snd(700,.15,'sine')}
  catch(e){say('Load failed: '+e.message)}
 }

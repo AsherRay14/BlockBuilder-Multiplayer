@@ -2,9 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>BlockBuilder</title>
-
   <style>
     html, body {
       margin: 0;
@@ -13,43 +12,98 @@
       height: 100%;
       overflow: hidden;
       background: #000;
+      overscroll-behavior: none;
     }
-
     canvas {
       display: block;
       width: 100vw;
       height: 100vh;
       touch-action: none;
     }
-
     #t {
       display: none;
       position: fixed;
-      bottom: 15px;
-      left: 10px;
+      left: 12px;
+      right: 12px;
+      bottom: max(14px, env(safe-area-inset-bottom));
       z-index: 10;
-      gap: 8px;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      user-select: none;
     }
-
-    #t button {
-      font-size: 22px;
-      padding: 12px;
+    #joystick {
+      width: 126px;
+      height: 126px;
+      flex: 0 0 126px;
+      border-radius: 50%;
+      background: rgba(30, 45, 65, .48);
+      border: 3px solid rgba(255,255,255,.65);
+      position: relative;
       touch-action: none;
+      pointer-events: auto;
+      box-sizing: border-box;
+    }
+    #joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      margin: -24px 0 0 -24px;
+      background: rgba(235,245,255,.88);
+      border: 2px solid #fff;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    #actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: flex-end;
+      gap: 7px;
+      max-width: min(62vw, 330px);
+      pointer-events: auto;
+    }
+    #t button {
+      min-width: 48px;
+      min-height: 48px;
+      border: 2px solid rgba(255,255,255,.8);
+      border-radius: 12px;
+      background: rgba(25,35,50,.78);
+      color: white;
+      font-size: 21px;
+      font-weight: bold;
+      padding: 8px;
+      touch-action: none;
+      user-select: none;
+    }
+    #t button:active { background: rgba(75,120,175,.95); }
+    #bq { font-size: 12px !important; min-width: 78px !important; }
+    @media (max-width: 600px) {
+      #joystick { width: 112px; height: 112px; flex-basis: 112px; }
+      #actions { max-width: 58vw; gap: 5px; }
+      #t button { min-width: 43px; min-height: 43px; font-size: 19px; }
     }
   </style>
 </head>
-
 <body>
   <canvas id="c"></canvas>
 
   <div id="t">
-    <button id="bl">◀</button>
-    <button id="br">▶</button>
-    <button id="bj">⬆</button>
-    <button id="bd">▼</button>
-    <button id="bm">⛏</button>
-    <button id="bc">💬</button>
-    <button id="bq">Save &amp; Quit</button>
+    <div id="joystick" aria-label="Movement joystick">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="actions">
+      <button id="bj" aria-label="Jump">⬆</button>
+      <button id="bd" aria-label="Down">▼</button>
+      <button id="bm" aria-label="Mine or place">⛏</button>
+      <button id="ba" aria-label="Attack nearby player">⚔</button>
+      <button id="bc" aria-label="Chat">💬</button>
+      <button id="bq">Save &amp; Quit</button>
+    </div>
   </div>
 
   <!-- Socket.IO must load before game.js. -->

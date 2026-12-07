@@ -42,7 +42,7 @@ function validWorld(world) {
 }
 
 function publicPlayer(player) {
-  return { id: player.id, name: player.name, x: player.x, y: player.y, d: player.d || 0 };
+  return { id: player.id, name: player.name, x: player.x, y: player.y, d: player.d || 0, hp: player.hp == null ? 10 : player.hp };
 }
 
 io.on('connection', socket => {
@@ -57,7 +57,9 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16,
-      y: 0
+      y: 0,
+      hp: 10,
+      lastAttack: 0
     };
     const room = {
       code,
@@ -88,7 +90,9 @@ io.on('connection', socket => {
       id: socket.id,
       name: cleanName(data.name),
       x: WORLD_WIDTH * 16 + (room.players.size * 28),
-      y: 0
+      y: 0,
+      hp: 10,
+      lastAttack: 0
     };
     const existingPlayers = {};
     for (const [id, other] of room.players) existingPlayers[id] = publicPlayer(other);
@@ -135,6 +139,40 @@ io.on('connection', socket => {
 
     room.world[y * WORLD_WIDTH + x] = value;
     socket.to(code).emit('blockChanged', { x, y, v: value });
+  });
+
+
+  // Server-validated player-versus-player combat. Clients cannot choose damage or range.
+  socket.on('playerAttack', data => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    const attacker = room && room.players.get(socket.id);
+    if (!attacker || !data) return;
+    const target = room.players.get(String(data.targetId || ''));
+    if (!target || target.id === attacker.id || (target.d || 0) !== (attacker.d || 0)) return;
+    const now = Date.now();
+    if (now - (attacker.lastAttack || 0) < 400) return;
+    const distance = Math.hypot((attacker.x + 10) - (target.x + 10), (attacker.y + 28) - (target.y + 28));
+    if (distance > 128) return;
+    attacker.lastAttack = now;
+    const requestedDamage = Number(data.damage);
+    const damage = requestedDamage >= 5 ? 5 : requestedDamage >= 3 ? 3 : 1;
+    target.hp = Math.max(0, (target.hp == null ? 10 : target.hp) - damage);
+    let respawn = false;
+    if (target.hp <= 0) {
+      target.hp = 10;
+      target.x = WORLD_WIDTH * 16 + Math.floor(Math.random() * 120 - 60);
+      target.y = 0;
+      respawn = true;
+    }
+    io.to(code).emit('playerDamaged', {
+      id: target.id,
+      hp: target.hp,
+      by: attacker.name,
+      x: target.x,
+      y: target.y,
+      respawn
+    });
   });
 
   socket.on('chat', data => {

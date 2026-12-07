@@ -1,3 +1,4 @@
+```javascript
 const cv=document.getElementById('c');
 if(!cv) throw new Error("BlockBuilder could not start: the HTML needs a <canvas id=\"c\"></canvas> element.");
 const g=cv.getContext('2d');
@@ -38,7 +39,7 @@ function kaiAI(m){const dx=P.x+P.w/2-(m.x+m.w/2),dy=P.y-m.y;if(!m.ch&&!m.beam)m.
 // ---- PSYCHO FANG: blind, red, all teeth. It hunts you by sound, winds up, then LUNGES. ----
 function fangAI(m){
  const dx=P.x+P.w/2-(m.x+m.w/2);
- if(m.dying){
+ if(m.dying){ // falling apart before the big explosion
   m.vx=0;m.dying++;m.hurt=0;
   if(m.dying%5==0){burst(m.x+Math.random()*m.w,m.y+Math.random()*m.h,Math.random()<.5?'#ff3020':'#ffb030',8);shake=8;snd(80+Math.random()*80,.15,'sawtooth',.12)}
   if(m.dying>=110){
@@ -51,7 +52,7 @@ function fangAI(m){
   if(!(m.lunge>0))m.dir=Math.sign(dx)||1;
   const mad=m.hp<m.max/2;
   if(mad&&!m.mad){m.mad=1;say('PSYCHO FANG IS ENRAGED!');shake=18;snd(70,.6,'sawtooth',.2)}
-  if(m.warn>0){m.warn--;m.vx=0;if(!m.warn){m.lunge=16;m.vy=-5;snd(70,.3,'sawtooth',.2)}}
+  if(m.warn>0){m.warn--;m.vx=0;if(!m.warn){m.lunge=16;m.vy=-5;snd(70,.3,'sawtooth',.2)}} // wind-up, then lunge
   else if(m.lunge>0){m.lunge--;m.vx=m.dir*(mad?9:7)}
   else{
    m.vx=Math.abs(dx)>T*.8?m.dir*(mad?2.6:1.9):0;
@@ -61,18 +62,21 @@ function fangAI(m){
  }
  m.vy=Math.min(m.vy+.5,15);
  const lav=get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-4)/T))==17;
- if(lav)m.vy=-4;
+ if(lav)m.vy=-4; // wades through lava
  m.bump=0;collide(m);
  if(m.bump&&(m.on||lav)&&!m.dying){m.vy=-10;
+  // Psycho Fang SMASHES through rock that blocks its way (never gets stuck behind spires or walls)
   const cx=Math.floor((m.dir>0?m.x+m.w+4:m.x-4)/T);
   for(let y=Math.floor(m.y/T);y<=Math.floor((m.y+m.h-1)/T);y++){const b=get(cx,y);if(b&&b!=11&&b!=17){set(cx,y,0);burst(cx*T+16,y*T+16,B[b].c,6)}}
   snd(90,.12,'square',.1)}}
+// a spot on flat ground with head room, so Fang doesn't spawn inside a wall
 function fangSpawnY(x){
  const t=[0,1,2].map(i=>{let y=0;while(y<H&&!solid(x+i,y))y++;return y});
  if(t.some(y=>y>=H)||Math.max(...t)-Math.min(...t)>1)return -1;
  const top=Math.min(...t);
  for(let i=0;i<3;i++)for(let j=1;j<=3;j++)if(get(x+i,top-j)!==0)return -1;
  return top}
+// tries a bunch of spots 10-23 tiles away (either side) until it finds a good one
 function trySpawnFang(){
  for(let i=0;i<14;i++){
   const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(10+(Math.random()*14|0));
@@ -80,6 +84,7 @@ function trySpawnFang(){
   const y=fangSpawnY(x);
   if(y>0){addMob('fang',x*T,y*T);return true}}
  return false}
+// ---- the ending: screen dims, then the credits roll ----
 function updateEnding(){
  const e=ending;e.t++;mobs=[];
  for(const c in k)k[c]=0;mDown=-1;
@@ -88,12 +93,12 @@ function updateEnding(){
  parts=parts.filter(q=>q.l>0);
  if(msgT)msgT--;
  cam.x+=(P.x-sw/2-cam.x)*.12;cam.y+=(P.y-sh/2-cam.y)*.12;
- if(e.t==2)saveGame();
+ if(e.t==2)saveGame(); // your world is saved the moment you win
  if((e.t-420)*1.2>sh+60+CREDITS.length*44+60)finishEnding()}
 function finishEnding(){ending=null;mobs=[];mode=null;screen='home';hardcoreDead=false}
 function drawEnding(){
  const e=ending;
- g.fillStyle='rgba(0,0,0,'+Math.min(1,e.t/360)+')';g.fillRect(0,0,sw,sh);
+ g.fillStyle='rgba(0,0,0,'+Math.min(1,e.t/360)+')';g.fillRect(0,0,sw,sh); // slow fade to black
  if(e.t>420){
   const ct=(e.t-420)*1.2;g.textAlign='center';
   for(let i=0;i<CREDITS.length;i++){
@@ -113,8 +118,7 @@ function boom(x,y){const cx=Math.floor(x/T),cy=Math.floor(y/T);
 function updShots(){for(const s of shots){s.x+=s.vx;s.y+=s.vy;s.l--;const hit=solid(Math.floor(s.x/T),Math.floor(s.y/T));
  if(s.kind=='void'){parts.push({x:s.x,y:s.y,vx:0,vy:0,l:8,c:'#c77dff'});if(s.x>P.x&&s.x<P.x+P.w&&s.y>P.y&&s.y<P.y+P.h){hurt(2,0);s.l=0}if(hit)s.l=0}
  else{parts.push({x:s.x,y:s.y,vx:0,vy:0,l:15,c:'#bbb'});if(hit||mobs.some(m=>!m.dead&&s.x>m.x&&s.x<m.x+m.w&&s.y>m.y&&s.y<m.y+m.h))s.l=0;if(s.l<=0)boom(s.x,s.y)}}
- shots=shots.filter(s=>s.l>0)}
-function voiderAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
+ shots=shots.filter(s=>s.l>0)}function voiderAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
  if(m.t<0){m.t=100+Math.random()*60;const ox=(Math.random()<.5?-1:1)*(T*5+Math.random()*T*6);m.x=Math.max(T,Math.min(W*T-m.w-T,P.x+ox));m.y=Math.max(T,Math.min(H*T-m.h-T,P.y+(Math.random()-.5)*T*4));burst(m.x+m.w/2,m.y+m.h/2,'#c77dff',22);say('THE VOIDER TELEPORTED!');shake=5}
  if(Math.abs(dx)<m.w/2+P.w/2&&Math.abs(P.y-m.y)<m.h)hurt(2,-m.dir);
  if(Math.random()<.025){const a=Math.atan2(P.y+20-(m.y+30),P.x+10-(m.x+m.w/2));shots.push({x:m.x+m.w/2,y:m.y+30,vx:Math.cos(a)*6,vy:Math.sin(a)*6,l:100,kind:'void'})}
@@ -128,7 +132,7 @@ function bossAI(m){const dx=P.x+P.w/2-(m.x+m.w/2);m.dir=Math.sign(dx)||1;
  m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on){m.vy=-10;m.air=1}}
 const EGGS=['chicken','pig','cow','sheep','zombie','blaster','slime','kai','boss','voider','fang'];
 let bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'],lasers=[],gunCD=0,mode=null,lastSp=0,hardcoreDead=false,ending=null,fangDefeated=false,doomTimer=0;
-function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;ending=null;fangDefeated=false;doomTimer=0;portalLock=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=16;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(multiplayer?EGGS.filter(e=>!MOBS[e].bad):EGGS);for(let i=1;i<=16;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':multiplayer?'Peaceful Survival: no monsters, just friends!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
+function startMode(md){dismissWelcome();screen='game';mode=md;welcomeTimer=0;hardcoreDead=false;ending=null;fangDefeated=false;doomTimer=0;portalLock=false;sel=0;P.hp=10;P.fly=false;P.inv=0;P.x=W/2*T;P.y=(hgt[W/2]-4)*T;P.vx=P.vy=0;dim=0;w=worlds[0];mobs=[];shots=[];lasers=[];time=0;inv.wool=0;inv.ammo=0;for(let i=1;i<=16;i++)inv[i]=(i<7?20:0);inv.sword=0;inv.gun=0;inv.baz=0;inv.pball=0;bar=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,'sword','gun','baz','pball'];if(md=='c'){bar=bar.concat(multiplayer?EGGS.filter(e=>!MOBS[e].bad):EGGS);for(let i=1;i<=16;i++)inv[i]=Infinity;inv.sword=2;inv.gun=1;inv.baz=1;inv.ammo=Infinity;inv.pball=1;say('Creative mode: double-tap jump to fly!')}else if(md=='z'){say('Zen Mode: peaceful building and mining!')}else say(md=='h'?'HARDCORE mode: one life only!':multiplayer?'Online Survival: watch out for monsters!':'Survival mode: good luck!');cam.x=P.x-sw/2;cam.y=P.y-sh/2;au()}
 function tapSpace(){if(mode!='c')return;const n=performance.now();if(n-lastSp<300){P.fly=!P.fly;P.vy=0;say(P.fly?'Flying':'Landed')}lastSp=n}
 const inv={wool:0,ammo:0};for(let i=1;i<=16;i++)inv[i]=i<7?20:0;
 // BlockBucks and cosmetic shop. Purchases belong to this saved world.
@@ -139,10 +143,15 @@ const shopItems=[
  {id:'halo',name:'Glowing Halo',kind:'hat',price:250,desc:'A floating golden halo'},
  {id:'blue_cape',name:'Blue Cape',kind:'cape',price:100,desc:'A flowing royal-blue cape'},
  {id:'angel_wings',name:'Angel Wings',kind:'wings',price:220,desc:'White pixel wings'},
- {id:'shadow_aura',name:'Shadow Aura',kind:'aura',price:300,desc:'A dark purple glow'},
+ {id:'shadow_aura',name:'Shadow Aura',kind:'aura',price:300,desc:'Dark purple energy'},
+ {id:'blue_aura',name:'Blue Plasma Aura',kind:'aura',price:180,desc:'Bright blue body-wide glow'},
+ {id:'neon_aura',name:'Neon Pulse Aura',kind:'aura',price:260,desc:'Electric cyan and magenta glow'},
+ {id:'fire_aura',name:'Inferno Aura',kind:'aura',price:240,desc:'Flames surround your body'},
+ {id:'ice_aura',name:'Frost Aura',kind:'aura',price:220,desc:'Icy blue shimmering energy'},
+ {id:'emerald_aura',name:'Emerald Aura',kind:'aura',price:200,desc:'Bright green energy field'},
  {id:'gold_skin',name:'Gold Armor Style',kind:'skin',price:150,desc:'Golden player outfit'},
  {id:'lime_skin',name:'Lime Explorer Style',kind:'skin',price:90,desc:'Bright green player outfit'},
- {id:'neon_theme',name:'Neon World Theme',kind:'theme',price:350,desc:'Neon colors for the world'},
+ {id:'neon_theme',name:'Neon World Theme',kind:'theme',price:350,desc:'Neon colors and glowing blocks'},
  {id:'sunset_theme',name:'Sunset World Theme',kind:'theme',price:280,desc:'Warm sunset colors'}
 ];
 let ownedCosmetics=[],equipped={hat:'',cape:'',wings:'',aura:'',skin:'',theme:''};
@@ -150,20 +159,22 @@ try{const wallet=JSON.parse(localStorage.getItem('BlockBuilder_wallet')||'null')
 function saveWallet(){try{localStorage.setItem('BlockBuilder_wallet',JSON.stringify({blockBucks,ownedCosmetics,equipped}))}catch(e){}}
 const mobRewards={zombie:10,slime:8,blaster:15,kai:150,boss:200,voider:300,fang:500};
 function earnBlockBucks(m){const amount=mobRewards[m.type]||0;if(amount){blockBucks+=amount;saveWallet();say('+'+amount+' BlockBucks! Total: '+blockBucks);snd(980,.22,'triangle',.12)}}
-function buyShopItem(item){if(ownedCosmetics.includes(item.id)){equipped[item.kind]=item.id;say('Equipped '+item.name+'!');return}if(blockBucks<item.price){say('You need '+(item.price-blockBucks)+' more BlockBucks!');return}blockBucks-=item.price;ownedCosmetics.push(item.id);equipped[item.kind]=item.id;saveWallet();say('Purchased '+item.name+'!');snd(850,.25,'sine',.12);saveGame()}
+function buyShopItem(item){if(ownedCosmetics.includes(item.id)){if(equipped[item.kind]===item.id){equipped[item.kind]='';say('Unequipped '+item.name+'.')}else{equipped[item.kind]=item.id;say('Equipped '+item.name+'!')}saveWallet();return}if(blockBucks<item.price){say('You need '+(item.price-blockBucks)+' more BlockBucks!');return}blockBucks-=item.price;ownedCosmetics.push(item.id);equipped[item.kind]=item.id;saveWallet();say('Purchased '+item.name+'!');snd(850,.25,'sine',.12);saveGame()}
 function drawShop(){
- g.fillStyle='rgba(5,10,25,.94)';g.fillRect(0,0,sw,sh);g.textAlign='center';
- g.fillStyle='#ffd84a';g.font='bold 34px sans-serif';g.fillText('BLOCKBUILDER SHOP',sw/2,48);
- g.fillStyle='#fff';g.font='bold 20px sans-serif';g.fillText('🪙 '+blockBucks+' BlockBucks',sw/2,80);
- g.font='14px sans-serif';g.fillStyle='#cbd8ed';g.fillText('Click an item to buy it or equip it. Press B or Esc to close.',sw/2,105);
- const cols=2, gap=12, cw=Math.min(330,(sw-50)/2), ch=74, totalW=cols*cw+gap, startX=(sw-totalW)/2, startY=125;
- shopItems.forEach((it,i)=>{const x=startX+(i%cols)*(cw+gap),y=startY+Math.floor(i/cols)*(ch+9),owned=ownedCosmetics.includes(it.id),active=equipped[it.kind]===it.id;
+ g.fillStyle='rgba(5,10,25,.97)';g.fillRect(0,0,sw,sh);g.textAlign='center';
+ g.fillStyle='#ffd84a';g.font='bold 32px sans-serif';g.fillText('BLOCKBUILDER SHOP',sw/2,42);
+ g.fillStyle='#fff';g.font='bold 19px sans-serif';g.fillText('🪙 '+blockBucks+' BlockBucks',sw/2,72);
+ g.font='13px sans-serif';g.fillStyle='#cbd8ed';g.fillText('Click to buy or equip. Click an equipped item again to unequip it. Press B or Esc to close.',sw/2,96);
+ const cols=2,gap=10,cw=Math.min(330,(sw-40)/2),ch=58,totalW=2*cw+gap,startX=(sw-totalW)/2,startY=112;
+ shopItems.forEach((it,i)=>{const x=startX+(i%cols)*(cw+gap),y=startY+Math.floor(i/cols)*(ch+7),owned=ownedCosmetics.includes(it.id),active=equipped[it.kind]===it.id;
   g.fillStyle=active?'#315c46':owned?'#34445d':'#26344b';g.fillRect(x,y,cw,ch);g.strokeStyle=active?'#8cffb0':'#8194b5';g.lineWidth=2;g.strokeRect(x,y,cw,ch);
-  g.textAlign='left';g.fillStyle='#fff';g.font='bold 16px sans-serif';g.fillText(it.name,x+12,y+23);g.font='12px sans-serif';g.fillStyle='#cbd8ed';g.fillText(it.desc,x+12,y+43);g.textAlign='right';g.fillStyle=owned?'#8cffb0':'#ffd84a';g.font='bold 14px sans-serif';g.fillText(owned?(active?'EQUIPPED':'OWNED'):(it.price+' BB'),x+cw-10,y+25);g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(owned?'CLICK TO EQUIP':'CLICK TO BUY',x+cw-10,y+49);
+  g.textAlign='left';g.fillStyle='#fff';g.font='bold 14px sans-serif';g.fillText(it.name,x+9,y+20);g.font='11px sans-serif';g.fillStyle='#cbd8ed';g.fillText(it.desc,x+9,y+39);
+  g.textAlign='right';g.fillStyle=owned?(active?'#8cffb0':'#ffd84a'):'#ffd84a';g.font='bold 12px sans-serif';g.fillText(owned?(active?'EQUIPPED · CLICK TO REMOVE':'OWNED · CLICK TO EQUIP'):(it.price+' BB'),x+cw-8,y+22);
  });
- g.textAlign='center';g.fillStyle='#fff';g.font='14px sans-serif';g.fillText('Hostile mobs earn BlockBucks. Bosses pay much more!',sw/2,sh-22);g.textAlign='left';
+ g.textAlign='center';g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Hostile mobs earn BlockBucks. Bosses pay much more!',sw/2,sh-14);g.textAlign='left';
 }
-function shopClick(x,y){const cols=2,gap=12,cw=Math.min(330,(sw-50)/2),ch=74,totalW=2*cw+gap,startX=(sw-totalW)/2,startY=125;for(let i=0;i<shopItems.length;i++){const xx=startX+(i%2)*(cw+gap),yy=startY+Math.floor(i/2)*(ch+9);if(x>=xx&&x<=xx+cw&&y>=yy&&y<=yy+ch){buyShopItem(shopItems[i]);return}}}
+function shopClick(x,y){const cols=2,gap=10,cw=Math.min(330,(sw-40)/2),ch=58,startX=(sw-(2*cw+gap))/2,startY=112;for(let i=0;i<shopItems.length;i++){const xx=startX+(i%2)*(cw+gap),yy=startY+Math.floor(i/2)*(ch+7);if(x>=xx&&x<=xx+cw&&y>=yy&&y<=yy+ch){buyShopItem(shopItems[i]);return}}}
+
 
 let welcomeTimer=0;
 let screen='home';
@@ -173,7 +184,8 @@ function dismissWelcome(){showFirstWelcome=false;try{localStorage.setItem('Block
 let time=0;const DAY=7200,NIGHT=7200;const isNight=()=>time%(DAY+NIGHT)>=DAY;let spawn=null,msg='',msgT=0;
 const say=s=>{msg=s;msgT=150};
 let sel=0;
-let w=new Uint8Array(W*H),dim=0;let socket=null,multiplayer=false,roomCode='',playerName='Player',remotePlayers={},lastNetSend=0,applyingRemote=false,chatLog=[],chatOpen=false,chatText='';
+let w=new Uint8Array(W*H),dim=0;
+let socket=null,multiplayer=false,roomCode='',playerName='Player',remotePlayers={},lastNetSend=0,applyingRemote=false,chatLog=[],chatOpen=false,chatText='';
 const get=(x,y)=>x<0||x>=W||y<0?0:y>=H?(dim?0:11):w[y*W+x];
 const set=(x,y,v)=>{if(x>=0&&x<W&&y>=0&&y<H){w[y*W+x]=v;if(multiplayer&&!applyingRemote&&socket&&socket.connected&&dim===0)socket.emit('blockChange',{x,y,v});}};
 function stopOnline(){multiplayer=false;roomCode='';remotePlayers={};chatLog=[];chatOpen=false;chatText='';if(socket){socket.disconnect();socket=null;}}
@@ -218,14 +230,14 @@ function genDoom(){
  const v=new Uint8Array(W*H),put=(x,y,b)=>{if(x>=0&&x<W&&y>=0&&y<H)v[y*W+x]=b};
  const h=[],lv=[];
  for(let x=0;x<W;x++){h[x]=Math.round(40+Math.sin(x*.07)*4+Math.sin(x*.19)*2+Math.sin(x*.031)*5);lv[x]=0}
- for(let x=W/2-8;x<=W/2+8;x++)h[x]=40;
- for(let i=0;i<16;i++){
+ for(let x=W/2-8;x<=W/2+8;x++)h[x]=40; // flat, lava-free landing zone in the middle
+
+ for(let i=0;i<16;i++){ // lava lakes (never touching each other, so every shore stays climbable)
   const wd=6+(Math.random()*9|0),a=8+(Math.random()*(W-wd-17)|0),b=a+wd;
   if(b>W/2-14&&a<W/2+14)continue;
   let busy=false;for(let x=a-16;x<=b+16;x++)if(lv[x])busy=true;
   if(busy)continue;
-  const L=Math.max(h[a-1],h[b+1]);
-  for(let d=1;d<=14;d++)for(const x of[a-d,b+d])if(x>=0&&x<W&&Math.abs(x-W/2)>9)h[x]=Math.max(h[x],L-1-d);
+  const L=Math.max(h[a-1],h[b+1]);  for(let d=1;d<=14;d++)for(const x of[a-d,b+d])if(x>=0&&x<W&&Math.abs(x-W/2)>9)h[x]=Math.max(h[x],L-1-d); // gentle shore: walls max 2 high
   for(let x=a;x<=b;x++){h[x]=L+3+(Math.random()*3|0);lv[x]=L}
  }
  for(let x=0;x<W;x++){
@@ -233,9 +245,9 @@ function genDoom(){
   for(let y=h[x];y<H;y++){const d=y-h[x],r=Math.random();
    put(x,y,y==H-1?11:r<.05?16:d>10&&r<.065?9:d>4&&r<.09?8:15)}
  }
- for(let i=0;i<14;i++){
+ for(let i=0;i<14;i++){ // tall rock spires with a glowing ember on top
   const x=6+(Math.random()*(W-12)|0);
-  if(Math.abs(x-W/2)<12||lv[x-3]||lv[x-2]||lv[x-1]||lv[x]||lv[x+1]||lv[x+2]||lv[x+3])continue;
+  if(Math.abs(x-W/2)<12||lv[x-3]||lv[x-2]||lv[x-1]||lv[x]||lv[x+1]||lv[x+2]||lv[x+3])continue; // keep lake shores clear
   const ht=5+(Math.random()*9|0);
   for(let j=1;j<=ht;j++)put(x,h[x]-j,15);
   put(x,h[x]-ht-1,16);
@@ -243,7 +255,7 @@ function genDoom(){
  return v}
 let worlds=[w,genVoid(),genLoot(),genDoom()],savedPos=[null,null,null,null],savedMobs=[[],[],[],[]];
 function travelTo(target){
- savedPos[dim]=P.y>H*T-P.h?null:{x:P.x,y:P.y};savedMobs[dim]=mobs;
+ savedPos[dim]=P.y>H*T-P.h?null:{x:P.x,y:P.y};savedMobs[dim]=mobs; // fell out of the world? forget that spot
  dim=target;w=worlds[dim];mobs=savedMobs[dim];shots=[];lasers=[];
  const s=savedPos[dim]&&savedPos[dim].y<H*T-P.h?savedPos[dim]:null;
  if(s){P.x=s.x;P.y=s.y}
@@ -262,6 +274,8 @@ const P={x:W/2*T,y:(hgt[W/2]-3)*T,vx:0,vy:0,w:20,h:56,hp:10,on:0,inv:0};
 let mobs=[],parts=[],shake=0,cam={x:0,y:0},diamondPortalCD=0,portalLock=false;
 
 // A portal is a 4-block-wide by 6-block-tall rectangle.
+// Its complete outside border must be diamond blocks (block ID 9) for LOOT WORLD,
+// or Void Crystal blocks (block ID 14) for THE DOOM.
 function standingInPortal(frame){
  const px=Math.floor((P.x+P.w/2)/T),py=Math.floor((P.y+P.h/2)/T);
  for(let top=py-5;top<=py;top++)for(let left=px-3;left<=px;left++){
@@ -342,8 +356,7 @@ cv.addEventListener('pointerdown',e=>{au();mx=e.clientX;my=e.clientY;
    if(mx>sw/2-145&&mx<sw/2+145){
     if(my>sh/2-45&&my<sh/2+20)screen='hostmode';
     else if(my>sh/2+30&&my<sh/2+95){const code=(prompt('Enter your friends’ room code:','')||'').trim().toUpperCase();if(code)connectOnline('join',code);}
-    else if(my>sh/2+105&&my<sh/2+175)screen='home';
-   }
+    else if(my>sh/2+105&&my<sh/2+175)screen='home';   }
    return;
   }
   if(screen=='hostmode'){
@@ -369,7 +382,8 @@ cv.addEventListener('pointerdown',e=>{au();mx=e.clientX;my=e.clientY;
  }
  if(shopOpen){if(e.button===0){if(my<115&&mx>sw-125){shopOpen=false}else shopClick(mx,my)}return}
  if(mx>sw-120&&mx<sw-10&&my>100&&my<150){shopOpen=true;return}
- if(ending)return; const S=hs(),lx=sw/2+(mx-sw/2)/S,ly=sh+(my-sh)/S;
+ if(ending)return;
+ const S=hs(),lx=sw/2+(mx-sw/2)/S,ly=sh+(my-sh)/S;
  if(ly>sh-70&&Math.abs(lx-sw/2)<bar.length*24){sel=Math.floor((lx-(sw/2-bar.length*24))/48);return}
  if(bar[sel]=='gun'&&inv.gun){shoot();return}
  if(bar[sel]=='pball'){if(inv.pball)travel();else if(inv[9]>=2&&inv[10]>=2&&inv[8]>=2&&inv[7]>=2){inv[9]-=2;inv[10]-=2;inv[8]-=2;inv[7]-=2;inv.pball=1;say('Crafted a Portal Ball! Click to travel');snd(900,.3,'sine')}
@@ -428,54 +442,20 @@ function kill(m){if(m.dead||m.dying)return;if(m.fang){m.dying=1;m.hp=0;say('PSYC
  else if(m.boss){inv[9]+=5;inv[10]+=5;shake=30;burst(m.x+m.w/2,m.y+m.h/2,'#c080ff',60);say('U DEFEATED THE SHADOW KING! +5 diamonds, +5 emeralds');snd(880,.6,'sine',.15)}
  if(m.slime&&m.w>14)for(let i=0;i<2;i++){addMob('slime',m.x+i*10,m.y+m.h);const s=mobs[mobs.length-1];s.w=s.h=12;s.hp=1}}}
 function mineNeed(b){return b>=15?20:b>=7?40:b==3?30:b==6?6:15}
-let hitCD=0;
-function update(){
- if(ending){updateEnding();return}
- if(shopOpen)return;
- const sp=4;P.vx=(k.ArrowRight||k.KeyD?sp:0)-(k.ArrowLeft||k.KeyA?sp:0);
- const up=k.Space||k.ArrowUp||k.KeyW,dn=k.KeyS||k.ArrowDown||k.ShiftLeft;
- const lavaAt=yy=>get(Math.floor((P.x+P.w/2)/T),Math.floor(yy/T))==17,inLava=lavaAt(P.y+P.h-4)||lavaAt(P.y+P.h/2);
- if(P.fly){P.vx*=1.5;P.vy=(up?-6:0)+(dn?6:0);collide(P);if(P.on&&dn)P.fly=0}
- else if(inLava){P.vy=Math.min(P.vy+.25,2.5);if(up)P.vy=P.bump?-10:-4.5;P.bump=0;collide(P);hurt(1,0)}
- else{if(up&&P.on)P.vy=-9.5;P.vy=Math.min(P.vy+.5,15);collide(P)}
- if(diamondPortalCD>0)diamondPortalCD--;
- else if(mode&&portalLock){if(!standingInPortal(9)&&!standingInPortal(14))portalLock=false}
- else if(mode&&standingInPortal(9)){
-  diamondPortalCD=60;
-  travelTo(dim==2?0:2);
- }
- else if(mode&&standingInPortal(14)){
-  diamondPortalCD=60;
-  travelTo(dim==3?0:3);
- }
- if(P.y>H*T){if(dim){travel();P.inv=0;hurt(3,0);say('You fell out of the world!')}else P.y=0}
- if(mDown==0){if(hitCD--<=0&&hitMob())hitCD=15;else{const t=tile();if(solid(t.x,t.y)&&near(t)&&get(t.x,t.y)!=11){
-  if(!mineAt||mineAt.x!=t.x||mineAt.y!=t.y){mineAt=t;mineT=0}const b=get(t.x,t.y);const need=mineNeed(b);
-  if(++mineT%6==0)snd(100+Math.random()*60,.04,'triangle',.05);
-  if(mineT>=need||mode=='c'||mode=='z'){set(t.x,t.y,0);inv[b]=(inv[b]||0)+1;burst(t.x*T+16,t.y*T+16,B[b].ore||B[b].c,12);mineAt=null;snd(80,.1,'sawtooth');shake=3}}else mineAt=null}}
- if(P.inv>0)P.inv--;if(gunCD>0)gunCD--;
- for(const L of lasers){for(let s=0;s<2&&L.l>0;s++){L.x+=L.vx/2;L.y+=L.vy/2;
-  if(solid(Math.floor(L.x/T),Math.floor(L.y/T))){L.l=0;burst(L.x,L.y,'#ff3b3b',6);break}
-  for(const m of mobs)if(!m.dead&&L.x>m.x&&L.x<m.x+m.w&&L.y>m.y&&L.y<m.y+m.h){damage(m,3);L.l=0;burst(L.x,L.y,'#ff3b3b',8);break}}L.l--}
- lasers=lasers.filter(L=>L.l>0);updShots();
- if(mode!='z')for(const m of mobs){m.t--;if(m.hurt)m.hurt--;if(!m.boss&&get(Math.floor((m.x+m.w/2)/T),Math.floor((m.y+m.h-2)/T))==17){m.dead=1;burst(m.x+m.w/2,m.y+m.h/2,'#ff6a1a',14);continue}if(m.kai){kaiAI(m);continue}if(m.fang){fangAI(m);continue}if(m.voider){voiderAI(m);continue}if(m.boss){bossAI(m);continue}
-  if(m.bad){const dx=P.x-m.x;if(Math.abs(dx)<T*10)m.dir=Math.sign(dx)||1;
-   if(m.boom&&Math.hypot(dx,P.y-m.y)<T*1.8){if(++m.fuse>60){explode(m);continue}}else m.fuse=Math.max(0,m.fuse-1);
-   if(m.slime&&m.on&&m.t<0){m.t=50;m.vy=-8}
-   if(!m.boom&&Math.abs(dx)<m.w+4&&Math.abs(P.y-m.y)<40)hurt(1,Math.sign(dx))}
+let hitCD=0;   if(!m.boom&&Math.abs(dx)<m.w+4&&Math.abs(P.y-m.y)<40)hurt(1,Math.sign(dx))}
   else if(m.t<0){m.t=60+Math.random()*120;m.dir=Math.random()<.4?0:Math.random()<.5?-1:1}
   if(!m.hurt)m.vx=m.slime&&m.on?0:m.dir*(m.bad?1.6:1);m.vy=Math.min(m.vy+.5,15);m.bump=0;collide(m);if(m.bump&&m.on)m.vy=-8;if(m.y>H*T)m.dead=1}
  if(mode=='z')mobs=[];mobs=mobs.filter(m=>!m.dead);
  const wasN=isNight();if(mode=='z')time=0;else time++;if(mode!='z'&&wasN&&!isNight()&&dim!=3){for(const m of mobs)if(m.bad&&!m.boss){m.dead=1;burst(m.x,m.y,'#999',15)}say('The sun rises... monsters vanish')}
  if(mode!='z'&&!wasN&&isNight()){const n=Math.floor(time/(DAY+NIGHT))+1;
-  if(!multiplayer&&dim==0&&(n%4==0||n==1)&&!mobs.some(m=>m.boss)){const kb=n==1;addMob(kb?'kai':'boss',P.x+T*12,P.y-T*6);say('Night '+n+': '+(kb?'KAI THE STORM FIGHTER CHALLENGES YOU!':'THE SHADOW KING HAS ARRIVED!'));shake=25;snd(50,1.2,'sawtooth',.25)}
+  if(dim==0&&(n%4==0||n==1)&&!mobs.some(m=>m.boss)){const kb=n==1;addMob(kb?'kai':'boss',P.x+T*12,P.y-T*6);say('Night '+n+': '+(kb?'KAI THE STORM FIGHTER CHALLENGES YOU!':'THE SHADOW KING HAS ARRIVED!'));shake=25;snd(50,1.2,'sawtooth',.25)}
   else say(multiplayer?'Night '+n+' falls...':'Night '+n+' falls... watch out!'+(n%4==3?' The boss comes next night!':''))}
- if(mode!='z'&&!multiplayer&&dim==1&&!mobs.some(m=>m.voider)&&Math.random()<.001){addMob('voider',P.x+T*8,P.y-T*3);say('THE VOIDER HAS FOUND YOU!');shake=18}
- if(mode!='z'&&!multiplayer&&dim==0&&isNight()&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
+ if(mode!='z'&&dim==1&&!mobs.some(m=>m.voider)&&Math.random()<.001){addMob('voider',P.x+T*8,P.y-T*3);say('THE VOIDER HAS FOUND YOU!');shake=18}
+ if(mode!='z'&&!dim&&isNight()&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;const r=Math.random();addMob(r<.45?'zombie':r<.75?'slime':'blaster',x*T,y*T)}}
- if(mode!='z'&&!multiplayer&&dim==3&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
+ if(mode!='z'&&dim==3&&Math.random()<.008&&mobs.filter(m=>m.bad).length<8){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(12+Math.random()*8|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!solid(x,y))y++;if(y<H&&get(x,y-1)!=17){const r=Math.random();addMob(r<.45?'zombie':r<.8?'blaster':'slime',x*T,y*T)}}}
- if(mode!='z'&&!multiplayer&&dim==3&&!fangDefeated&&!mobs.some(m=>m.fang)&&++doomTimer>=900&&trySpawnFang()){
+ if(mode!='z'&&dim==3&&!fangDefeated&&!mobs.some(m=>m.fang)&&++doomTimer>=900&&trySpawnFang()){
   doomTimer=0;say('PSYCHO FANG HAS SMELLED YOU!');shake=20;snd(55,1,'sawtooth',.25)}
  if(mode!='z'&&!dim&&!isNight()&&Math.random()<.005&&mobs.filter(m=>!m.bad).length<10){const x=Math.floor(P.x/T)+(Math.random()<.5?-1:1)*(10+Math.random()*12|0);
   if(x>1&&x<W-1){let y=0;while(y<H&&!get(x,y))y++;if(get(x,y)==2)addMob(['chicken','pig','cow','sheep'][Math.random()*4|0],x*T,y*T)}}
@@ -506,17 +486,17 @@ function drawMob(m,x,y){g.fillStyle=m.hurt?'#fff':m.c;
   if(m.beam){const bx=m.dir>0?x+m.w:x-T*12;g.fillStyle='#7fe8ff';g.fillRect(bx,y+16,T*12,24);g.fillStyle='#fff';g.fillRect(bx,y+23,T*12,10)}return}
  if(m.fang){
   const fl=m.hurt||(m.dying&&m.dying%8<4),sk=fl?'#fff':m.mad?'#e0141c':'#c4161c',dk=fl?'#ffd0d0':m.mad?'#a00c12':'#8f0c11',jaw=(m.warn>0||m.lunge>0)?9:0;
-  g.fillStyle=dk;g.fillRect(x+6,y+34,m.w-12,36);
-  g.fillRect(x+9,y+68,14,16);g.fillRect(x+m.w-23,y+68,14,16);
-  g.fillRect(x-10,y+36,12,32);g.fillRect(x+m.w-2,y+36,12,32);
-  g.fillStyle='#fff';for(const ax of[-10,m.w-2])for(let i=0;i<3;i++)g.fillRect(x+ax+i*4,y+66,3,8);
-  g.fillStyle=sk;g.fillRect(x+2,y,m.w-4,34+jaw);
-  g.fillStyle=dk;g.fillRect(x+10,y+4,m.w-20,2);g.fillRect(x+16,y+8,m.w-32,1);
-  g.fillStyle='#2a0004';g.fillRect(x+5,y+12,m.w-10,20+jaw);
+  g.fillStyle=dk;g.fillRect(x+6,y+34,m.w-12,36); // body
+  g.fillRect(x+9,y+68,14,16);g.fillRect(x+m.w-23,y+68,14,16); // legs
+  g.fillRect(x-10,y+36,12,32);g.fillRect(x+m.w-2,y+36,12,32); // arms
+  g.fillStyle='#fff';for(const ax of[-10,m.w-2])for(let i=0;i<3;i++)g.fillRect(x+ax+i*4,y+66,3,8); // claws
+  g.fillStyle=sk;g.fillRect(x+2,y,m.w-4,34+jaw); // big head... and no eyes!
+  g.fillStyle=dk;g.fillRect(x+10,y+4,m.w-20,2);g.fillRect(x+16,y+8,m.w-32,1); // wrinkled brow
+  g.fillStyle='#2a0004';g.fillRect(x+5,y+12,m.w-10,20+jaw); // mouth
   g.fillStyle='#fff';const n=9,tw=(m.w-10)/n;
   for(let i=0;i<n;i++){const tx=x+5+i*tw;
-   g.beginPath();g.moveTo(tx,y+12);g.lineTo(tx+tw,y+12);g.lineTo(tx+tw/2,y+22+(i%2)*4);g.fill();
-   g.beginPath();g.moveTo(tx,y+32+jaw);g.lineTo(tx+tw,y+32+jaw);g.lineTo(tx+tw/2,y+22+jaw-((i+1)%2)*4);g.fill()}
+   g.beginPath();g.moveTo(tx,y+12);g.lineTo(tx+tw,y+12);g.lineTo(tx+tw/2,y+22+(i%2)*4);g.fill(); // top fangs
+   g.beginPath();g.moveTo(tx,y+32+jaw);g.lineTo(tx+tw,y+32+jaw);g.lineTo(tx+tw/2,y+22+jaw-((i+1)%2)*4);g.fill()} // bottom fangs
   return}
  if(m.boss){g.fillRect(x,y+20,m.w,m.h-20);g.fillRect(x+12,y,m.w-24,26);g.fillStyle='#ffcc33';for(let i=0;i<3;i++)g.fillRect(x+14+i*14,y-12+(i==1?-4:0),8,14);g.fillRect(x+12,y-2,m.w-24,4);
   g.fillStyle='#d040ff';g.fillRect(x+18,y+8,8,6);g.fillRect(x+m.w-26,y+8,8,6);g.fillStyle='#4a2a70';g.fillRect(x-8,y+28,10,40);g.fillRect(x+m.w-2,y+28,10,40);return}
@@ -528,45 +508,7 @@ function drawMob(m,x,y){g.fillStyle=m.hurt?'#fff':m.c;
   if(m.fuse&&m.fuse%10<5){g.fillStyle='rgba(255,255,255,.6)';g.fillRect(x,y,m.w,m.h)}}}
  else{g.fillRect(x,y,m.w,m.h-6);g.fillRect(x+2,y+m.h-6,5,6);g.fillRect(x+m.w-7,y+m.h-6,5,6);
   const hx=m.dir<0?x-8:x+m.w-4;g.fillRect(hx,y-6,12,12);if(m.s){g.fillStyle=m.s;g.fillRect(x+6,y+3,8,6)}
-  g.fillStyle='#000';g.fillRect(hx+(m.dir<0?1:7),y-3,3,3)}}
-function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake-1);
- const gr=g.createLinearGradient(0,0,0,sh);gr.addColorStop(0,dim==3?'#1c0402':dim?'#05010d':'#6fb6ff');gr.addColorStop(1,dim==3?'#8a2a06':dim?'#2a0f45':'#bfe3ff');g.fillStyle=gr;g.fillRect(0,0,sw,sh);
- if(dim){g.fillStyle=dim==3?'#ff9a3c':'#fff';for(let i=0;i<80;i++){const sx2=((i*977-cam.x*.2)%sw+sw)%sw,sy2=((i*571-cam.y*.2-(dim==3?time*.7:0))%sh+sh)%sh;g.globalAlpha=.3+(i%5)/7;g.fillRect(sx2,sy2,2,2)}g.globalAlpha=1}
- g.save();g.translate(-Math.round(cam.x)+sx,-Math.round(cam.y));
- const x0=Math.floor(cam.x/T)-1,y0=Math.floor(cam.y/T)-1;
- for(let y=y0;y<y0+sh/T+3;y++)for(let x=x0;x<x0+sw/T+3;x++){const b=get(x,y);if(b&&y<H)drawBlock(b,x*T,y*T)}
- if(equipped.theme){g.globalAlpha=.16;g.fillStyle=equipped.theme==='neon_theme'?'#20eaff':'#ff8b45';g.fillRect(x0*T,y0*T,(sw/T+4)*T,(sh/T+4)*T);g.globalAlpha=1}
- if(mineAt){const b=get(mineAt.x,mineAt.y),need=mineNeed(b);g.fillStyle=`rgba(0,0,0,${mineT/need*.6})`;g.fillRect(mineAt.x*T,mineAt.y*T,T,T)}
- for(const m of mobs)drawMob(m,m.x,m.y);
- if(!(P.inv%8>4)){const x=P.x,y=P.y;g.fillStyle='#c99a6e';g.fillRect(x+2,y,16,16);g.fillStyle='#4a2f1b';g.fillRect(x+2,y,16,5);
-  g.fillStyle='#2bb5c9';g.fillRect(x,y+16,20,22);g.fillStyle=equipped.skin==='gold_skin'?'#d9a928':equipped.skin==='lime_skin'?'#69c936':'#3b3fa8';g.fillRect(x+2,y+38,16,18);g.fillStyle=equipped.skin==='gold_skin'?'#f4c542':equipped.skin==='lime_skin'?'#72e04a':'#2bb5c9';g.fillRect(x,y+16,20,22);g.fillStyle='#fff';g.fillRect(P.vx<0?x+4:x+12,y+7,4,3);if(equipped.cape){g.fillStyle='#2677d5';g.fillRect(x-5,y+18,6,34)}if(equipped.wings){g.fillStyle='#f4f4ff';g.fillRect(x-12,y+18,9,22);g.fillRect(x+23,y+18,9,22)}if(equipped.hat==='red_cap'){g.fillStyle='#e33';g.fillRect(x,y-5,20,7);g.fillRect(x+12,y-1,12,3)}else if(equipped.hat==='crown'){g.fillStyle='#ffd43b';g.fillRect(x+1,y-7,18,7);g.fillRect(x+2,y-11,4,5);g.fillRect(x+8,y-13,4,7);g.fillRect(x+14,y-11,4,5)}else if(equipped.hat==='halo'){g.strokeStyle='#ffe76a';g.lineWidth=3;g.beginPath();g.ellipse(x+10,y-5,12,4,0,0,7);g.stroke()}if(equipped.aura==='shadow_aura'){g.strokeStyle='rgba(174,75,255,.75)';g.lineWidth=3;g.strokeRect(x-5,y-5,30,64)}}
- if(multiplayer){for(const id in remotePlayers){const rp=remotePlayers[id];if(!rp||(rp.d||0)!==dim)continue;const rx=rp.x,ry=rp.y;g.fillStyle='#e7b98b';g.fillRect(rx+2,ry,16,16);g.fillStyle='#69452b';g.fillRect(rx+2,ry,16,5);g.fillStyle='#e0a52e';g.fillRect(rx,ry+16,20,22);g.fillStyle='#2852a5';g.fillRect(rx+2,ry+38,16,18);g.fillStyle='#fff';g.font='12px sans-serif';g.textAlign='center';g.fillText(rp.name||'Player',rx+10,ry-8);g.textAlign='left';}}
- for(const p of parts){g.fillStyle=p.c;g.fillRect(p.x,p.y,5,5)}
- for(const s of shots){
-  {g.save();g.translate(s.x,s.y);g.rotate(Math.atan2(s.vy,s.vx));g.fillStyle='#5a6a40';g.fillRect(-10,-4,16,8);g.fillStyle='#d33';g.fillRect(6,-4,6,8);g.restore()}}
- g.lineCap='round';for(const L of lasers){g.strokeStyle='#ff3b3b';g.lineWidth=6;g.beginPath();g.moveTo(L.x,L.y);g.lineTo(L.x-L.vx*1.5,L.y-L.vy*1.5);g.stroke();
-  g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}
- const t=tile();if(near(t)){g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=2;g.strokeRect(t.x*T+1,t.y*T+1,T-2,T-2)}
- g.restore();
- const cyc=time%(DAY+NIGHT);let dk=cyc<DAY-300?0:cyc<DAY?(cyc-DAY+300)/300:cyc<DAY+NIGHT-300?1:(DAY+NIGHT-cyc)/300; if(!dim){if(dk>0){g.fillStyle=`rgba(10,15,50,${dk*.6})`;g.fillRect(0,0,sw,sh)}
- g.fillStyle=isNight()?'#eef':'#ffd84a';g.beginPath();g.arc(sw-40,40,16,0,7);g.fill()}
- if(msgT){g.fillStyle='#fff';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText(msg,sw/2,90);g.textAlign='left'}
- if(multiplayer&&roomCode){g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='right';g.fillText('ROOM CODE: '+roomCode,sw-18,25);g.textAlign='left'}
- if(multiplayer){const now=performance.now(),lines=chatOpen?chatLog.slice(-10):chatLog.filter(c=>now-c.t<12000).slice(-6);
-  g.font='bold 14px sans-serif';
-  for(let i=0;i<lines.length;i++){const c=lines[i],y=sh-132-(lines.length-1-i)*22,s=c.sys?c.text:c.name+': '+c.text;
-   g.fillStyle='rgba(0,0,0,.5)';g.fillRect(12,y-16,Math.min(sw-24,g.measureText(s).width+12),21);
-   g.fillStyle=c.sys?'#ffd84a':'#fff';g.fillText(s,18,y,sw-44)}
-  if(chatOpen){const cw=Math.min(520,sw-24);g.fillStyle='rgba(0,0,0,.75)';g.fillRect(12,sh-124,cw,26);g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(12,sh-124,cw,26);
-   g.fillStyle='#fff';g.fillText('> '+chatText+(Math.floor(now/400)%2?'_':''),20,sh-105,cw-16)}}
- g.fillStyle='#fff';g.font='bold 14px sans-serif';g.fillText('Wool: '+inv.wool+'   Day '+(Math.floor(time/(DAY+NIGHT))+1),16,68);
- const bo=mobs.find(m=>m.boss);if(bo){const bw=Math.min(400,sw-40);g.fillStyle='#000a';g.fillRect(sw/2-bw/2,110,bw,16);g.fillStyle=bo.fang?'#e0141c':'#b040ff';g.fillRect(sw/2-bw/2+2,112,(bw-4)*bo.hp/bo.max,12);
-  g.fillStyle='#fff';g.textAlign='center';g.fillText(bo.name,sw/2,104);g.textAlign='left'}
- // BlockBucks counter and shop button
- g.fillStyle='rgba(0,0,0,.55)';g.fillRect(sw-205,65,190,34);g.fillStyle='#ffd84a';g.font='bold 16px sans-serif';g.textAlign='right';g.fillText('🪙 '+blockBucks+' BlockBucks',sw-18,88);g.fillStyle='#276b9e';g.fillRect(sw-112,108,94,34);g.strokeStyle='#fff';g.strokeRect(sw-112,108,94,34);g.fillStyle='#fff';g.textAlign='center';g.font='bold 15px sans-serif';g.fillText('SHOP (B)',sw-65,131);g.textAlign='left';
- // hotbar
- const S=hs();g.save();g.translate(sw/2*(1-S),sh*(1-S));g.scale(S,S);
- const bx=sw/2-bar.length*24,by=sh-60;
+  g.fillStyle='#000';g.fillRect(hx+(m.dir<0?1:7),y-3,3,3)}} const bx=sw/2-bar.length*24,by=sh-60;
  for(let i=0;i<bar.length;i++){const x=bx+i*48,it=bar[i];g.fillStyle=i==sel?'rgba(255,255,255,.5)':'rgba(0,0,0,.45)';g.fillRect(x+2,by,44,44);
   if(typeof it=='number'){drawBlock(it,x+10,by+6,28);g.fillStyle='#fff';g.font='bold 12px sans-serif';g.fillText(inv[it]===Infinity?'∞':inv[it]||0,x+30,by+42)}
   else if(it=='sword'){g.globalAlpha=inv.sword?1:.4;drawSword(x+24,by+22);g.globalAlpha=1}
@@ -581,8 +523,7 @@ function draw(){const sx=shake?(Math.random()-.5)*shake:0;shake=Math.max(0,shake
  for(let i=0;i<10;i++){g.fillStyle=i<P.hp?'#e22':'#433';g.fillRect(16+i*20,16,16,14)}
  g.fillStyle='#fff';g.font='13px sans-serif';g.fillText('Left click: mine/hit · Right click: place · 1-0 / wheel: pick',16,48);g.fillText('V: save · L: load · Esc: save & quit',16,86);if(multiplayer)g.fillText('Enter or T: chat',16,104);if(ending)drawEnding();if(shopOpen)drawShop()}
 function drawSword(cx,cy){g.save();g.translate(cx,cy);g.rotate(-Math.PI/4);g.fillStyle=inv.sword==2?'#4ef0e6':'#dfe6ee';g.fillRect(-3,-16,6,22);g.fillStyle=inv.sword==2?'#c8fffb':'#fff';g.fillRect(-1,-16,2,20);
- g.fillStyle='#8a5a2b';g.fillRect(-8,6,16,4);g.fillRect(-2,10,4,8);g.restore()}
-function saveGame(){
+ g.fillStyle='#8a5a2b';g.fillRect(-8,6,16,4);g.fillRect(-2,10,4,8);g.restore()}function saveGame(){
  try{const data={version:1,mode,dim,worlds:worlds.map(a=>Array.from(a)),savedPos,savedMobs,mobs,
   player:{x:P.x,y:P.y,hp:P.hp,fly:P.fly},inventory:inv,spawn,time,bar,sel,hardcoreDead,fangDefeated,blockBucks,ownedCosmetics,equipped};
   localStorage.setItem('BlockBuilder_save',JSON.stringify(data));saveWallet();say('World saved!');snd(700,.15,'sine')}
@@ -592,6 +533,7 @@ function loadGame(){
  try{const raw=localStorage.getItem('BlockBuilder_save');if(!raw){say('NO SAVED WORLD!');return}
   const d=JSON.parse(raw);if(!d||!d.worlds)throw Error('Invalid save');
   worlds=d.worlds.map(a=>new Uint8Array(a));
+  // Add Loot World when loading an older save made before it existed.
   if(!worlds[2])worlds[2]=genLoot();
   if(!worlds[3])worlds[3]=genDoom();
   dim=Number.isInteger(d.dim)?d.dim:0;
@@ -599,8 +541,8 @@ function loadGame(){
   w=worlds[dim];
   Object.assign(P,d.player||{});
   for(const key of Object.keys(inv))inv[key]=0;Object.assign(inv,d.inventory||{});
-  for(const key of Object.keys(inv))if(typeof inv[key]!=='number'||inv[key]!==inv[key])inv[key]=0;
-  if(d.mode==='c'){for(let i=1;i<=16;i++)inv[i]=Infinity;inv.ammo=Infinity}
+  for(const key of Object.keys(inv))if(typeof inv[key]!=='number'||inv[key]!==inv[key])inv[key]=0; // null/NaN from JSON
+  if(d.mode==='c'){for(let i=1;i<=16;i++)inv[i]=Infinity;inv.ammo=Infinity} // JSON can't store Infinity, so creative gets it back here
   savedPos=d.savedPos||[null,null,null];
   savedMobs=d.savedMobs||[[],[],[]];
   while(savedPos.length<4)savedPos.push(null);

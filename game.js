@@ -1,4 +1,4 @@
-
+```javascript
 const cv=document.getElementById('c');
 if(!cv) throw new Error("BlockBuilder could not start: the HTML needs a <canvas id=\"c\"></canvas> element.");
 const g=cv.getContext('2d');

@@ -156,7 +156,7 @@ const shopItems=[
  {id:'sunset_theme',name:'Sunset World Theme',kind:'theme',price:280,desc:'Warm sunset colors'}
 ];
 let ownedCosmetics=[],equipped={hat:'',cape:'',wings:'',aura:'',skin:'',theme:''};
-try{const wallet=JSON.parse(localStorage.getItem('BlockBuilder_wallet')||'null');if(wallet){blockBucks=Math.max(0,Number(wallet.blockBucks)||0);ownedCosmetics=Array.isArray(wallet.ownedCosmetics)?wallet.ownedCosmetics:[];equipped=Object.assign(equipped,wallet.equipped||{})}}catch(e){}}
+try{const wallet=JSON.parse(localStorage.getItem('BlockBuilder_wallet')||'null');if(wallet){blockBucks=Math.max(0,Number(wallet.blockBucks)||0);ownedCosmetics=Array.isArray(wallet.ownedCosmetics)?wallet.ownedCosmetics:[];equipped=Object.assign(equipped,wallet.equipped||{})}}catch(e{}
 function saveWallet(){try{localStorage.setItem('BlockBuilder_wallet',JSON.stringify({blockBucks,ownedCosmetics,equipped}))}catch(e){}}const mobRewards={zombie:10,slime:8,blaster:15,kai:150,boss:200,voider:300,fang:500};
 function earnBlockBucks(m){const amount=mobRewards[m.type]||0;if(amount){blockBucks+=amount;saveWallet();say('+'+amount+' BlockBucks! Total: '+blockBucks);snd(980,.22,'triangle',.12)}}
 function buyShopItem(item){

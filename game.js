@@ -7,10 +7,10 @@ const T=32,W=240,H=90;
 // lines starting with '## ' are headings. Change 'YOUR NAME HERE' and add anything you like!
 const CREDITS=[
  '# BLOCKBUILDER','','THE END','',
- '## Created by','YOUR NAME HERE','',
+ '## Created by','ASHER HOWARD','',
  '## Bosses of BlockBuilder','Kai the Storm Fighter','The Shadow King','The Voider','PSYCHO FANG','',
  '## Worlds','The Overworld','The Void','Loot World','The Doom','',
- '## Special thanks','Everyone who played with you','',
+ '## Special thanks','TO MY FAMILY & FRIENDS!','',
  'Thanks for playing!'
 ];
 let sw,sh;function rs(){sw=cv.width=innerWidth;sh=cv.height=innerHeight}rs();addEventListener('resize',rs);
